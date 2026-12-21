@@ -15,7 +15,8 @@ jobs:
   build-and-test:
     # Stable name for the branch-protection required status check.
     name: V1 Release Gate
-    runs-on: macos-26
+    # Keep Xcode 26 and the iOS 26 simulator while using the Intel hosted pool.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       PROJECT: Puzzle Solver.xcodeproj
