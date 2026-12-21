@@ -27,6 +27,7 @@ struct SudokuGridAdjustmentView: View {
     @State private var recognitionProgress: SudokuRecognitionProgress?
     @State private var recognitionError: String?
     @State private var reviewing = false
+    @State private var importedDraft: SudokuImportedDraft?
 
     private struct CropRequest: Identifiable {
         let id = UUID()
@@ -50,7 +51,7 @@ struct SudokuGridAdjustmentView: View {
                     .buttonStyle(AppPrimaryButtonStyle())
                     .disabled(cropRequest != nil || segmentationRequest != nil || recognitionRequest != nil)
                 Button("Adjust Corners") {
-                    corrected = nil
+                    self.corrected = nil
                     turns = 0
                     error = nil
                     segmentation = nil
@@ -136,6 +137,7 @@ struct SudokuGridAdjustmentView: View {
                 SudokuRecognitionReviewView(
                     result: recognition, source: board,
                     cellBounds: segmentation.cells.map(\.originalBounds),
+                    importedDraft: $importedDraft,
                     onEdit: { self.recognition = $0 },
                     onRescan: {
                         reviewing = false

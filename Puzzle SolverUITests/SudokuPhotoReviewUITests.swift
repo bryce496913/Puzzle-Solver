@@ -78,6 +78,26 @@ final class SudokuPhotoReviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sudoku-cell-2-3"].label.contains("value 6"))
         XCTAssertTrue(app.buttons["Solve Sudoku"].exists)
         XCTAssertFalse(app.navigationBars["Sudoku Result"].exists)
+
+        XCTAssertTrue(app.staticTexts["imported-sudoku-clue-advisory"].exists)
+        tap(app.buttons["sudoku-cell-1-4"], in: app, direction: .up)
+        tap(app.buttons["sudoku-key-2"], in: app, direction: .down)
+        XCTAssertTrue(app.buttons["sudoku-cell-1-4"].label.contains("value 2"))
+        tap(app.buttons["Solve Sudoku"], in: app, direction: .down)
+        XCTAssertTrue(app.navigationBars["Sudoku Result"].waitForExistence(timeout: 5))
+        let returnButton = app.buttons["sudoku-return-to-import"]
+        XCTAssertTrue(returnButton.waitForExistence(timeout: 8))
+        tap(returnButton, in: app, direction: .down)
+        XCTAssertTrue(app.buttons["sudoku-cell-1-4"].label.contains("value 2"))
+
+        tap(app.buttons["Reset"], in: app, direction: .down)
+        XCTAssertTrue(app.buttons["sudoku-cell-1-4"].label.contains("empty"))
+        XCTAssertFalse(app.buttons["Solve Sudoku"].isEnabled)
+        app.navigationBars["Sudoku"].buttons.firstMatch.tap()
+        tap(app.buttons["review-import"], in: app, direction: .down)
+        app.alerts["Import reviewed puzzle?"].buttons["Import"].tap()
+        XCTAssertTrue(app.otherElements["sudoku-manual-input"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["sudoku-cell-1-2"].label.contains("empty"))
     }
 
     func testRescanReturnsToAcquisitionWithoutImporting() {

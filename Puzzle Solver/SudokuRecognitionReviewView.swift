@@ -17,13 +17,14 @@ struct SudokuRecognitionReviewView: View {
     @State private var history: [SudokuCellRecognition] = []
     @State private var showImportConfirmation = false
     @State private var showingImportedBoard = false
-    @State private var importedBoard: SudokuBoard?
+    @Binding var importedDraft: SudokuImportedDraft?
 
     init(result: SudokuRecognitionResult, source: CGImage, cellBounds: [CGRect],
-         onEdit: @escaping (SudokuRecognitionResult) -> Void, onRescan: @escaping () -> Void) {
+         importedDraft: Binding<SudokuImportedDraft?>, onEdit: @escaping (SudokuRecognitionResult) -> Void, onRescan: @escaping () -> Void) {
         _result = State(initialValue: result)
         self.source = source
         self.cellBounds = cellBounds
+        _importedDraft = importedDraft
         self.onEdit = onEdit
         self.onRescan = onRescan
     }
@@ -52,11 +53,14 @@ struct SudokuRecognitionReviewView: View {
                     .accessibilityIdentifier("review-import-accept")
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This opens the reviewed digits in Sudoku entry. You can still edit them there.")
+                Text(importMessage)
             }
             .navigationDestination(isPresented: $showingImportedBoard) {
-                if let importedBoard {
-                    SudokuInputView(reviewedBoard: importedBoard)
+                if let draft = importedDraft {
+                    SudokuInputView(reviewedBoard: draft.board) { board in
+                        if importedDraft?.id == draft.id { importedDraft?.board = board }
+                    }
+                    .id(draft.id)
                 }
             }
         }
@@ -229,6 +233,13 @@ struct SudokuRecognitionReviewView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let explanation = result.importExplanation {
                 Text(explanation).appParagraph().accessibilityIdentifier("review-import-explanation")
+            } else if let advisory = SudokuImportedDraft.clueAdvisory(for: result.confirmedClueCount) {
+                Text(advisory).appParagraph().accessibilityIdentifier("review-clue-advisory")
+            }
+            if importedDraft != nil {
+                Button("Resume Imported Board") { showingImportedBoard = true }
+                    .buttonStyle(AppSecondaryButtonStyle())
+                    .accessibilityIdentifier("review-resume-import")
             }
             Button("Confirm and Import") { showImportConfirmation = true }
                 .buttonStyle(AppPrimaryButtonStyle())
@@ -262,9 +273,20 @@ struct SudokuRecognitionReviewView: View {
         if let next = result.nextIssue(after: selected) { selected = next }
     }
 
+    private var importMessage: String {
+        if let draft = importedDraft, let reviewed = result.reviewedBoard() {
+            if draft.reviewedBoard == reviewed {
+                return "This reopens the imported board with your manual edits."
+            }
+            return "This replaces the imported board with the newly reviewed digits. Use Resume Imported Board to keep your manual edits."
+        }
+        return "This opens the reviewed digits in Sudoku entry. You can still edit them there."
+    }
+
     private func importBoard() {
-        guard let board = result.reviewedBoard() else { return }
-        importedBoard = board
+        guard !showingImportedBoard, let board = result.reviewedBoard() else { return }
+        if importedDraft == nil { importedDraft = SudokuImportedDraft(reviewedBoard: board) }
+        else { importedDraft?.accept(board) }
         showingImportedBoard = true
     }
 
@@ -300,6 +322,7 @@ struct SudokuRecognitionReviewView: View {
 @MainActor
 struct SudokuReviewFixtureView: View {
     let onRescan: () -> Void
+    @State private var importedDraft: SudokuImportedDraft?
 
     private static let printed: [Int: Int] = [0: 8, 1: 1, 2: 5, 11: 6, 19: 4, 30: 9]
     private static let bounds: [CGRect] = (0..<81).map { index in
@@ -309,7 +332,7 @@ struct SudokuReviewFixtureView: View {
     var body: some View {
         if let source = Self.fixtureSource() {
             SudokuRecognitionReviewView(result: Self.fixtureResult(), source: source,
-                                        cellBounds: Self.bounds, onEdit: { _ in }, onRescan: onRescan)
+                                        cellBounds: Self.bounds, importedDraft: $importedDraft, onEdit: { _ in }, onRescan: onRescan)
         }
     }
 

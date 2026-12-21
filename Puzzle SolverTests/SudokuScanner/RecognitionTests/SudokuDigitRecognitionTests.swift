@@ -289,4 +289,139 @@ final class SudokuDigitRecognitionTests: XCTestCase {
         return try await SudokuCellSegmentation().segment(image)
     }
 }
+final class SudokuScanSolverIntegrationTests: XCTestCase {
+    private let expected: [[Int?]] = [
+        [5, 3, 4, 6, 7, 8, 9, 1, 2], [6, 7, 2, 1, 9, 5, 3, 4, 8], [1, 9, 8, 3, 4, 2, 5, 6, 7],
+        [8, 5, 9, 7, 6, 1, 4, 2, 3], [4, 2, 6, 8, 5, 3, 7, 9, 1], [7, 1, 3, 9, 2, 4, 8, 5, 6],
+        [9, 6, 1, 5, 3, 7, 2, 8, 4], [2, 8, 7, 4, 1, 9, 6, 3, 5], [3, 4, 5, 2, 8, 6, 1, 7, 9]
+    ]
+
+    func testRecognizedUniquePuzzleTransfersExactGivensAndSolves() throws {
+        let review = recognition(of: .example)
+        let imported = try XCTUnwrap(review.reviewedBoard())
+        XCTAssertEqual(imported, .example)
+        XCTAssertEqual(imported.cells.flatMap { $0 }.count, 81)
+        XCTAssertEqual(review.confirmedClueCount, 30)
+        XCTAssertTrue(imported.cells.allSatisfy { $0.count == 9 })
+        let solved = SudokuSolver().solve(imported)
+        XCTAssertEqual(solved.state, .solved)
+        XCTAssertEqual(solved.solvedBoard?.values(), expected)
+        XCTAssertEqual(solved.initialBoard, imported)
+    }
+
+    func testManualCorrectionAndConfirmedBlankReachSameUniqueSolution() throws {
+        var values = SudokuBoard.example.values()
+        values[0][0] = 4
+        values[0][2] = 1
+        var review = recognition(of: SudokuBoard(values: values), uncertain: [0, 2])
+        XCTAssertNil(review.reviewedBoard())
+        review.confirm(5, at: 0)
+        review.clear(at: 2)
+        XCTAssertNil(review.reviewedBoard())
+        review.confirm(nil, at: 2)
+        let imported = try XCTUnwrap(review.reviewedBoard())
+        XCTAssertEqual(imported, .example)
+        XCTAssertEqual(review.cells[0].originalDigit, 4)
+        XCTAssertTrue(imported.cells[0][0].isGiven)
+        XCTAssertFalse(imported.cells[0][2].isGiven)
+        XCTAssertEqual(SudokuSolver().solve(imported).solvedBoard?.values(), expected)
+    }
+
+    func testRowColumnAndBoxDuplicatesUseProductionValidation() {
+        let cases: [(LogicGridCoordinate, SudokuValidationIssue.Scope)] = [
+            (.init(row: 0, column: 4), .row),
+            (.init(row: 4, column: 0), .column),
+            (.init(row: 1, column: 1), .box)
+        ]
+        let start = SudokuBoard.empty.settingValue(8, at: .init(row: 0, column: 0))
+        for (coordinate, scope) in cases {
+            let duplicate = start.settingValue(8, at: coordinate)
+            XCTAssertEqual(SudokuValidator.validate(duplicate).issues.map(\.scope), [scope])
+            let review = recognition(of: duplicate)
+            XCTAssertEqual(review.cells.filter(\.hasConflict).count, 2)
+            XCTAssertNil(review.reviewedBoard())
+            XCTAssertEqual(SudokuSolver().solve(duplicate).state, .invalid)
+        }
+    }
+
+    func testUnderSeventeenCluesWarnsAndRemainsEditable() throws {
+        var puzzle = SudokuBoard.empty
+        for index in 0..<16 {
+            let coordinate = LogicGridCoordinate(row: index / 9, column: index % 9)
+            puzzle = puzzle.settingValue(expected[coordinate.row][coordinate.column], at: coordinate, markGiven: true)
+        }
+        let review = recognition(of: puzzle)
+        XCTAssertEqual(review.confirmedClueCount, 16)
+        XCTAssertNotNil(SudokuImportedDraft.clueAdvisory(for: 16))
+        XCTAssertNil(SudokuImportedDraft.clueAdvisory(for: 17))
+        XCTAssertEqual(try XCTUnwrap(review.reviewedBoard()), puzzle)
+    }
+
+    func testUnsolvableAndAmbiguousImportsNeverReturnArbitrarySolution() throws {
+        let unsolvable = SudokuBoard.example.settingValue(1, at: .init(row: 0, column: 2), markGiven: true)
+        let unsolvableImport = try XCTUnwrap(recognition(of: unsolvable).reviewedBoard())
+        XCTAssertTrue(SudokuValidator.validate(unsolvableImport).canSolve)
+        let failure = SudokuSolver().solve(unsolvableImport)
+        XCTAssertEqual(failure.state, .unsolvable)
+        XCTAssertNil(failure.solvedBoard)
+
+        var values = expected
+        for coordinate in [(0, 3), (0, 4), (3, 3), (3, 4)] { values[coordinate.0][coordinate.1] = nil }
+        let ambiguous = try XCTUnwrap(recognition(of: SudokuBoard(values: values)).reviewedBoard())
+        XCTAssertGreaterThanOrEqual(ambiguous.filledCount, 17)
+        XCTAssertNil(SudokuImportedDraft.clueAdvisory(for: ambiguous.filledCount))
+        let result = SudokuSolver().solve(ambiguous)
+        XCTAssertEqual(result.state, .multipleSolutions)
+        XCTAssertNil(result.solvedBoard)
+        XCTAssertTrue(result.steps.isEmpty)
+    }
+
+    func testCompletedBoardAndInterruptedSolverOutcomes() async throws {
+        let imported = try XCTUnwrap(recognition(of: SudokuBoard(values: expected)).reviewedBoard())
+        let complete = SudokuSolver().solve(imported)
+        XCTAssertTrue(complete.isSolved)
+        XCTAssertTrue(complete.steps.isEmpty)
+        XCTAssertEqual(complete.solvedBoard?.values(), expected)
+
+        let limited = SudokuSolver().solve(.example, options: .init(maxNodes: 0))
+        XCTAssertEqual(limited.state, .timedOut)
+        XCTAssertNil(limited.solvedBoard)
+        let cancelled = await Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return SudokuSolver().solve(.example).solvedBoard
+        }.value
+        XCTAssertNil(cancelled)
+    }
+
+    func testRepeatedImportPreservesEditsAndResetUntilDifferentReviewIsAccepted() throws {
+        let reviewed = try XCTUnwrap(recognition(of: .example).reviewedBoard())
+        var draft = SudokuImportedDraft(reviewedBoard: reviewed)
+        let firstID = draft.id
+        draft.board = draft.board.settingValue(4, at: .init(row: 0, column: 2), markGiven: true)
+        draft.accept(reviewed)
+        XCTAssertEqual(draft.id, firstID)
+        XCTAssertEqual(draft.board.cells[0][2].value, 4)
+        draft.board = .empty
+        draft.accept(reviewed)
+        XCTAssertEqual(draft.id, firstID)
+        XCTAssertEqual(draft.board, .empty)
+        let replacement = try XCTUnwrap(recognition(of: SudokuBoard(values: expected)).reviewedBoard())
+        draft.accept(replacement)
+        XCTAssertNotEqual(draft.id, firstID)
+        XCTAssertEqual(draft.board, replacement)
+    }
+
+    private func recognition(of board: SudokuBoard, uncertain: Set<Int> = []) -> SudokuRecognitionResult {
+        let cells = board.cells.flatMap { $0 }.enumerated().map { index, cell in
+            let status: SudokuRecognitionStatus
+            if uncertain.contains(index) { status = .lowConfidenceDigit }
+            else { status = cell.value == nil ? .confirmedBlank : .highConfidenceDigit }
+            return SudokuCellRecognition(row: index / 9, column: index % 9, digit: cell.value,
+                                         ocrConfidence: cell.value == nil ? nil : 0.96, alternatives: [],
+                                         agreeingVariants: 1, attemptedVariants: 1, foregroundConfidence: 0.90,
+                                         evidenceStatus: status)
+        }
+        return SudokuRecognitionResult(cells: cells, initialRequests: board.filledCount, retryRequests: 0, revision: 3)
+    }
+}
 #endif

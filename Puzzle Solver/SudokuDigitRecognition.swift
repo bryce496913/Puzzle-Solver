@@ -110,22 +110,47 @@ struct SudokuRecognitionResult {
         }
     }
 
+    var confirmedClueCount: Int {
+        cells.filter { $0.digit != nil && !$0.requiresReview }.count
+    }
+
     var importExplanation: String? {
-        guard hasCompleteLayout,
-              cells.allSatisfy({ $0.digit.map(SudokuBoard.validDigits.contains) ?? true }) else {
-            return "Import requires 81 cells with valid digits or blanks."
+        switch validateImport() {
+        case .success: return nil
+        case let .failure(blocker): return blocker.message
         }
-        if cells.contains(where: \.hasConflict) { return "Resolve duplicate digits before importing." }
-        if cells.contains(where: { $0.status == .unrecognizedPrintedContent || $0.status == .clearedNeedsConfirmation }) {
-            return "Enter a digit or confirm blank for unresolved cells before importing."
-        }
-        if cells.contains(where: \.requiresReview) { return "Confirm or correct each low-confidence digit before importing." }
-        return nil
     }
 
     func reviewedBoard() -> SudokuBoard? {
-        guard importExplanation == nil else { return nil }
-        return makeBoard()
+        try? validateImport().get()
+    }
+
+    private func validateImport() -> Result<SudokuBoard, SudokuImportBlocker> {
+        // Check coordinates before constructing SudokuBoard, whose regular
+        // initializer pads missing rows or cells for manual entry.
+        guard hasCompleteLayout else { return .failure(.invalidValues) }
+        let board = makeBoard()
+        let validation = SudokuValidator.validate(board)
+        if validation.issues.contains(where: { $0.scope == .cell }) { return .failure(.invalidValues) }
+        if !validation.isValid { return .failure(.duplicates) }
+        if cells.contains(where: { $0.status == .unrecognizedPrintedContent || $0.status == .clearedNeedsConfirmation }) {
+            return .failure(.unresolved)
+        }
+        if cells.contains(where: \.requiresReview) { return .failure(.lowConfidence) }
+        return .success(board)
+    }
+
+    private enum SudokuImportBlocker: Error {
+        case invalidValues, duplicates, unresolved, lowConfidence
+
+        var message: String {
+            switch self {
+            case .invalidValues: return "Import requires 81 cells with valid digits or blanks."
+            case .duplicates: return "Resolve duplicate digits before importing."
+            case .unresolved: return "Enter a digit or confirm blank for unresolved cells before importing."
+            case .lowConfidence: return "Confirm or correct each low-confidence digit before importing."
+            }
+        }
     }
 
     func nextIssue(after index: Int) -> Int? {
@@ -153,6 +178,27 @@ struct SudokuRecognitionResult {
             let coordinate = LogicGridCoordinate(row: cells[index].row, column: cells[index].column)
             cells[index].hasConflict = conflicts.contains(coordinate)
         }
+    }
+}
+
+struct SudokuImportedDraft: Identifiable {
+    let id = UUID()
+    let reviewedBoard: SudokuBoard
+    var board: SudokuBoard
+
+    init(reviewedBoard: SudokuBoard) {
+        self.reviewedBoard = reviewedBoard
+        board = reviewedBoard
+    }
+
+    mutating func accept(_ reviewed: SudokuBoard) {
+        guard reviewed != reviewedBoard else { return }
+        self = Self(reviewedBoard: reviewed)
+    }
+
+    static func clueAdvisory(for count: Int) -> String? {
+        guard count < 17 else { return nil }
+        return "\(count) clues. A standard Sudoku needs at least 17 clues to have a unique solution. Add missing digits or choose another image."
     }
 }
 
