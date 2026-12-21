@@ -107,6 +107,113 @@ final class SudokuPhotoReviewUITests: XCTestCase {
         XCTAssertFalse(app.otherElements["sudoku-manual-input"].exists)
     }
 
+    func testBundledImageUsesActualScannerThroughSolveAndReturnsToLogicMenu() {
+        let app = launchScannerFromLogic()
+        tap(app.buttons["scanner-test-image"], in: app, direction: .down)
+        let usePhoto = app.buttons["Use Photo"]
+        XCTAssertTrue(usePhoto.waitForExistence(timeout: 8))
+        tap(usePhoto, in: app, direction: .up)
+        let crop = app.buttons["Confirm Crop"]
+        XCTAssertTrue(crop.waitForExistence(timeout: 12))
+        tap(crop, in: app, direction: .down)
+        let extract = app.buttons["Extract Cells"]
+        XCTAssertTrue(extract.waitForExistence(timeout: 15))
+        tap(extract, in: app, direction: .down)
+        let read = app.buttons["Read Digits"]
+        XCTAssertTrue(read.waitForExistence(timeout: 15))
+        tap(read, in: app, direction: .down)
+        XCTAssertTrue(app.navigationBars["Review Puzzle"].waitForExistence(timeout: 90))
+        XCTAssertTrue(app.buttons["review-cell-1-1"].exists)
+
+        let expected = [
+            "530070000", "600195000", "098000060", "800060003", "400803001",
+            "700020006", "060000280", "000419005", "000080079"
+        ].flatMap { $0.compactMap(\.wholeNumberValue) }
+        var recognizedPrinted = 0
+        for index in expected.indices {
+            let value = expected[index]
+            let cell = app.buttons["review-cell-\(index / 9 + 1)-\(index % 9 + 1)"]
+            if value > 0 && cell.label.contains("detected \(value)") { recognizedPrinted += 1 }
+        }
+        XCTAssertGreaterThan(recognizedPrinted, 0, "The test must observe actual Vision output before correcting")
+
+        // UI integration verifies the reviewed board independently of OCR
+        // accuracy. The end-to-end benchmark scores before any edits.
+        for index in expected.indices {
+            let value = expected[index]
+            let cell = app.buttons["review-cell-\(index / 9 + 1)-\(index % 9 + 1)"]
+            let current = cell.label
+            let matched = value > 0 ? current.contains("detected \(value)") : current.contains("no digit")
+            if index != 0 && matched && !current.contains("needs review") { continue }
+
+            tap(cell, in: app, direction: .up)
+            if value == 0 {
+                if !current.contains("no digit") { tap(app.buttons["sudoku-delete"], in: app, direction: .down) }
+                tap(app.buttons["review-confirm-blank"], in: app, direction: .down)
+            } else {
+                tap(app.buttons["sudoku-key-\(value)"], in: app, direction: .down)
+            }
+        }
+
+        let importButton = app.buttons["review-import"]
+        XCTAssertTrue(importButton.isEnabled)
+        XCTAssertFalse(app.navigationBars["Sudoku Result"].exists)
+        tap(importButton, in: app, direction: .down)
+        app.alerts["Import reviewed puzzle?"].buttons["Import"].tap()
+        XCTAssertTrue(app.otherElements["sudoku-manual-input"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["sudoku-cell-1-1"].label.contains("value 5"))
+        XCTAssertTrue(app.buttons["sudoku-cell-1-3"].label.contains("empty"))
+        tap(app.buttons["Solve Sudoku"], in: app, direction: .down)
+        XCTAssertTrue(app.navigationBars["Sudoku Result"].waitForExistence(timeout: 10))
+        let solved = [
+            "534678912", "672195348", "198342567", "859761423", "426853791",
+            "713924856", "961537284", "287419635", "345286179"
+        ].flatMap { $0.compactMap(\.wholeNumberValue) }
+        for index in solved.indices {
+            let cell = app.buttons["sudoku-cell-\(index / 9 + 1)-\(index % 9 + 1)"]
+            XCTAssertTrue(cell.label.contains("value \(solved[index])"), "Solution cell \(index)")
+        }
+        app.navigationBars["Sudoku Result"].buttons.firstMatch.tap()
+        app.navigationBars["Sudoku"].buttons.firstMatch.tap()
+        app.navigationBars["Review Puzzle"].buttons["Close"].tap()
+        tap(app.buttons["Cancel"], in: app, direction: .down)
+        XCTAssertTrue(app.buttons["scanner-debug-menu"].waitForExistence(timeout: 5))
+    }
+
+    func testFailedDetectionCanRescanCancelAndEnterManually() {
+        let app = launchScannerFromLogic(noGrid: true)
+        tap(app.buttons["scanner-test-image"], in: app, direction: .down)
+        XCTAssertTrue(app.buttons["Use Photo"].waitForExistence(timeout: 8))
+        tap(app.buttons["Use Photo"], in: app, direction: .up)
+        let issue = app.staticTexts["scanner-grid-issue"]
+        XCTAssertTrue(issue.waitForExistence(timeout: 15))
+        XCTAssertTrue(issue.label.contains("No Sudoku") || issue.label.contains("blurry") || issue.label.contains("9×9"))
+        XCTAssertFalse(app.buttons["Read Digits"].exists)
+        tap(app.buttons["Retake or Choose Another"], in: app, direction: .down)
+        XCTAssertTrue(app.buttons["Manual Entry"].waitForExistence(timeout: 5))
+        tap(app.buttons["Manual Entry"], in: app, direction: .down)
+        XCTAssertTrue(app.otherElements["sudoku-manual-input"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["sudoku-cell-1-1"].label.contains("empty"))
+        app.navigationBars["Sudoku"].buttons.firstMatch.tap()
+        tap(app.buttons["Cancel"], in: app, direction: .up)
+        XCTAssertTrue(app.buttons["scanner-debug-menu"].waitForExistence(timeout: 5))
+    }
+
+    private func launchScannerFromLogic(noGrid: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-HasCompletedOnboarding", "YES", "-UITestSudokuScanner"]
+        if noGrid { app.launchArguments.append("-UITestSudokuScannerNoGrid") }
+        app.launch()
+        let logic = app.staticTexts["Logic Puzzles"].firstMatch
+        XCTAssertTrue(logic.waitForExistence(timeout: 7))
+        tap(logic, in: app, direction: .down)
+        let scanner = app.buttons["scanner-debug-menu"]
+        XCTAssertTrue(scanner.waitForExistence(timeout: 5))
+        tap(scanner, in: app, direction: .down)
+        XCTAssertTrue(app.navigationBars["Sudoku Photo Scan"].exists)
+        return app
+    }
+
     private func launchReview() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestSudokuPhotoReview"]

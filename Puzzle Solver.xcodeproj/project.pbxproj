@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AD5B00010000000000000001 /* SudokuScannerUITestImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5B00000000000000000001 /* SudokuScannerUITestImage.swift */; };
 		AD5A00010000000000000001 /* SudokuEndToEndBenchmarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5A00000000000000000001 /* SudokuEndToEndBenchmarkTests.swift */; };
 		AD5900010000000000000001 /* SudokuPhotoReviewUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5900000000000000000001 /* SudokuPhotoReviewUITests.swift */; };
 		AD5800010000000000000003 /* SudokuDigitRecognitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5800000000000000000003 /* SudokuDigitRecognitionTests.swift */; };
@@ -91,6 +92,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AD5B00000000000000000001 /* SudokuScannerUITestImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScannerUITestImage.swift; sourceTree = "<group>"; };
 		AD5A00000000000000000001 /* SudokuEndToEndBenchmarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/BenchmarkTests/SudokuEndToEndBenchmarkTests.swift; sourceTree = "<group>"; };
 		AD5900000000000000000001 /* SudokuPhotoReviewUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuPhotoReviewUITests.swift; sourceTree = "<group>"; };
 		AD5800000000000000000003 /* SudokuDigitRecognitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/RecognitionTests/SudokuDigitRecognitionTests.swift; sourceTree = "<group>"; };
@@ -218,6 +220,7 @@
 				EE18DB772B939DD000B3843E /* PuzzleSolver.swift */,
 				AA0000022B00000100000001 /* LogicPuzzleModels.swift */,
 				AA0000042B00000100000001 /* LogicPuzzleViews.swift */,
+				AD5B00000000000000000001 /* SudokuScannerUITestImage.swift */,
 				AD5800000000000000000002 /* SudokuRecognitionReviewView.swift */,
 				AD5800000000000000000001 /* SudokuDigitRecognition.swift */,
 				AD5700000000000000000001 /* SudokuCellSegmentation.swift */,
@@ -435,6 +438,7 @@
 				EE18DB782B939DD000B3843E /* PuzzleSolver.swift in Sources */,
 				AA0000012B00000100000001 /* LogicPuzzleModels.swift in Sources */,
 				AA0000032B00000100000001 /* LogicPuzzleViews.swift in Sources */,
+				AD5B00010000000000000001 /* SudokuScannerUITestImage.swift in Sources */,
 				AD5800010000000000000002 /* SudokuRecognitionReviewView.swift in Sources */,
 				AD5800010000000000000001 /* SudokuDigitRecognition.swift in Sources */,
 				AD5700010000000000000001 /* SudokuCellSegmentation.swift in Sources */,

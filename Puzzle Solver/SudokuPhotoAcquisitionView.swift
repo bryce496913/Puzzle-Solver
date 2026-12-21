@@ -42,6 +42,18 @@ struct SudokuPhotoAcquisitionView: View {
                     .disabled(acquisition.isCheckingCamera)
                 Button("Choose from Photos") { acquisition.openPhotos() }
                     .buttonStyle(AppSecondaryButtonStyle())
+                if SudokuScannerUITestImage.isEnabled {
+                    Button("Choose Bundled Test Image") {
+                        acquisition.openPhotos()
+                        if let picker = acquisition.picker {
+                            acquisition.finishPicker(picker.id, source: SudokuImageSource(origin: .photos) {
+                                try SudokuScanImage(data: SudokuScannerUITestImage.data())
+                            })
+                        }
+                    }
+                    .buttonStyle(AppSecondaryButtonStyle())
+                    .accessibilityIdentifier("scanner-test-image")
+                }
                 Button("Manual Entry") {
                     acquisition.cancel()
                     manualEntry = true
@@ -106,10 +118,28 @@ struct SudokuPhotoAcquisitionView: View {
 @MainActor
 struct SudokuPhotoAcquisitionDemo: View {
     let onCancel: () -> Void
+
+    var body: some View {
+        NavigationStack { SudokuPhotoScannerFlow(onCancel: onCancel) }
+    }
+}
+
+@MainActor
+struct SudokuPhotoScannerTestDestination: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SudokuPhotoScannerFlow { dismiss() }
+    }
+}
+
+@MainActor
+private struct SudokuPhotoScannerFlow: View {
+    let onCancel: () -> Void
     @State private var confirmedImage: SudokuScanImage?
 
     var body: some View {
-        NavigationStack {
+        Group {
             if let confirmedImage {
                 SudokuGridAdjustmentView(
                     input: confirmedImage,

@@ -20,6 +20,19 @@ struct LogicPuzzleMenuView: View {
                     .buttonStyle(PlainButtonStyle())
                     .disabled(!descriptor.status.isInteractive)
                 }
+                #if DEBUG
+                if SudokuScannerUITestImage.isEnabled {
+                    NavigationLink(destination: SudokuPhotoScannerTestDestination()) {
+                        AppPuzzleCard(descriptor: PuzzleAvailabilityDescriptor(
+                            id: "sudoku-photo-scan-test", category: .logic, title: "Sudoku Photo Scan",
+                            shortDescription: "Take a photo of a printed Sudoku puzzle, review the detected numbers and solve it.",
+                            icon: "camera.viewfinder", status: .active
+                        ))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("scanner-debug-menu")
+                }
+                #endif
             }
         }
     }

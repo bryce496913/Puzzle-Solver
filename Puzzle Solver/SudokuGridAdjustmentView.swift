@@ -98,7 +98,7 @@ struct SudokuGridAdjustmentView: View {
                     candidateButtons
                 }
                 if let issue = search?.issue, let message = issue.errorDescription {
-                    Text(message).appParagraph()
+                    Text(message).appParagraph().accessibilityIdentifier("scanner-grid-issue")
                 }
                 if let quality = prepared?.quality {
                     ForEach(quality.issues, id: \.self) { issue in

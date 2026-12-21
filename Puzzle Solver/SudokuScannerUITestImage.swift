@@ -1,0 +1,72 @@
+#if DEBUG
+import Foundation
+
+// Bilevel encodings of the repository-owned synthetic scanner fixtures.
+// Keeping bytes inside this Debug-only declaration excludes them from Release.
+enum SudokuScannerUITestImage {
+    static let isEnabled = ProcessInfo.processInfo.arguments.contains("-UITestSudokuScanner")
+
+    static func data() -> Data {
+        let noGrid = ProcessInfo.processInfo.arguments.contains("-UITestSudokuScannerNoGrid")
+        return Data(base64Encoded: noGrid ? invalid : printed, options: .ignoreUnknownCharacters) ?? Data()
+    }
+
+    private static let printed = """
+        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
+        AAKIrfwfXsk1y60BPQsAAAAASUVORK5CYII=
+        """
+
+    private static let invalid = """
+        iVBORw0KGgoAAAANSUhEUgAAAyAAAAMgAQAAAADzCzvFAAADGklEQVR42u3WzWrcVhgG4FcTQaeQUu2abIpyAyXeFyp6Bb0E5w68
+        6CKLgNVVsvS2m+JeQq8gInTRTfFcQAljKMS7joshEzMedWHnZzKmEEttKTxaSUeH8/CdV5+kos8/f0wCgUAgEAgEAoFAIBAIBAKB
+        QCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgE
+        AoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgkAHISZLkbLYx1DeXZ7McDkFe1Vcn8405fTFmJWWddZIs6o05
+        61G3a9JklSS5szlpf+Pq/jiZbO5WVu2owV88e1lPX1Q/nRzvP2jLXLTNr9Vpk5ycnbbHbf/teY6/2Zk9G1jJV4v+/HzZZt4dPl0n
+        fc6Ws3mZZHE479ZJ5t0iT9thyJffP39Y/HaUo/nneZlJcqv7dC9N8qI9mq/a5Ch/5IeBlXyd1f6kSqq9e0WSrinrrpnMkmlT7b1K
+        krbKvZE6/nJDinWyqpbFWdKlbf5MUjWjdPw0SdIkT5L5JfY8SZ38niSp+wzMpE1SXvX526U+e7/EoZUU/es+f5g8unoTXPXLaEj/
+        bgue5s3y8+SLm5ZzbfDLtN3rZLKYJlk0abuP1sukSzG4kr5sk2RxkCyTZZKmW62SZRZVkiy23zofiJwfpqy/S+5mJymry7unBxcf
+        f1LfbXba8nGVnTZ5MDiTW0WS1LuZ3E7qJHVdTqZVVde7k5+nqZuk+dBM3jxM138h72wNze6P0Yz/+o/ENRF3oyO/bLMHYyMX2yv+
+        eJPtKv/2br01stvfACn6/zx4CAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAI
+        BAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAgEAgEAoFAIBAIBAKBQCAQCAQCgUAg
+        EMj/GvkLCxCgK1GOn9EAAAAASUVORK5CYII=
+        """
+}
+#endif

@@ -78,6 +78,8 @@ The repository also retains model-layer and experimental code for future modes. 
 
 ## Testing and CI
 
+Sudoku Photo Scan is still Coming Soon. The Debug scanner, pre-activation tests, evidence and remaining release checks are described in the [scanner release-readiness notes](docs/SUDOKU_SCANNER_RELEASE_READINESS.md).
+
 The XCTest target covers catalog status, validation, representative solver outcomes, safety limits, move playback, and model-layer work. The XCUITest target includes launch and production-flow checks, including verification that Sudoku Photo Scan remains informational under Coming Soon. Test coverage describes exercised behavior; it is not a guarantee that every possible puzzle state can be solved within V1 limits.
 
 The repository's GitHub Actions workflow builds Debug and Release simulator configurations and runs both the unit-test and eight-mode XCUITest targets on pushes and pull requests to `main`. The workflow requires an Xcode 26 or later runner and publishes test result bundles as diagnostics.
