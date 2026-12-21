@@ -19,6 +19,9 @@ struct SudokuGridAdjustmentView: View {
     @State private var searchID = UUID()
     @State private var cropRequest: CropRequest?
     @State private var searching = true
+    @State private var segmentationRequest: UUID?
+    @State private var segmentation: SudokuCellSegmentationResult?
+    @State private var segmentationError: String?
 
     private struct CropRequest: Identifiable {
         let id = UUID()
@@ -40,14 +43,31 @@ struct SudokuGridAdjustmentView: View {
                     .accessibilityLabel("Straightened Sudoku board")
                 Button("Rotate 90° clockwise") { confirm(turns: turns + 1) }
                     .buttonStyle(AppPrimaryButtonStyle())
-                    .disabled(cropRequest != nil)
+                    .disabled(cropRequest != nil || segmentationRequest != nil)
                 Button("Adjust Corners") {
                     corrected = nil
                     turns = 0
                     error = nil
+                    segmentation = nil
+                    segmentationError = nil
                 }
                 .buttonStyle(AppSecondaryButtonStyle())
-                .disabled(cropRequest != nil)
+                .disabled(cropRequest != nil || segmentationRequest != nil)
+                if let segmentation {
+                    let blank = segmentation.cells.filter { $0.content == .likelyBlank }.count
+                    let uncertain = segmentation.cells.filter { $0.content == .uncertain }.count
+                    Text("\(segmentation.cells.count) cells extracted · \(blank) likely blank · \(uncertain) uncertain")
+                        .appParagraph()
+                } else {
+                    Button("Extract Cells") {
+                        segmentationError = nil
+                        segmentationRequest = UUID()
+                    }
+                    .buttonStyle(AppPrimaryButtonStyle())
+                    .disabled(cropRequest != nil || segmentationRequest != nil)
+                }
+                if let segmentationError { Text(segmentationError).appParagraph() }
+                if segmentationRequest != nil { ProgressView("Extracting cells…") }
             } else {
                 if let preview, let prepared, let corners {
                     adjustmentCanvas(preview, size: prepared.geometry.originalSize, corners: corners)
@@ -81,6 +101,9 @@ struct SudokuGridAdjustmentView: View {
         .task(id: cropRequest?.id) {
             guard let request = cropRequest else { return }
             await crop(request)
+        }
+        .task(id: segmentationRequest) {
+            if segmentationRequest != nil { await segmentBoard() }
         }
     }
 
@@ -216,6 +239,8 @@ struct SudokuGridAdjustmentView: View {
             )
             try Task.checkCancellation()
             corrected = result
+            segmentation = nil
+            segmentationError = nil
             turns = request.turns
         } catch is CancellationError {
             return
@@ -225,5 +250,21 @@ struct SudokuGridAdjustmentView: View {
         }
         cropRequest = nil
     }
+
+    private func segmentBoard() async {
+        guard let corrected else { return }
+        do {
+            let result = try await SudokuCellSegmentation().segment(corrected)
+            try Task.checkCancellation()
+            segmentation = result
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            segmentationError = error.localizedDescription
+        }
+        segmentationRequest = nil
+    }
+
 }
 #endif

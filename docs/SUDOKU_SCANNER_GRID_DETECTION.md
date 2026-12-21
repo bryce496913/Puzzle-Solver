@@ -1,6 +1,6 @@
 # Sudoku Photo Scan 04 grid detection and perspective correction
 
-Sudoku Photo Scan stays Coming Soon. Launch the Debug acquisition flow with **-DebugSudokuPhotoAcquisition**, select a photo, and tap Use Photo. The flow ends at the 900×900 board preview. The existing OCR and historical benchmarks are retained.
+Sudoku Photo Scan stays Coming Soon. Launch the Debug acquisition flow with **-DebugSudokuPhotoAcquisition**, select a photo, and tap Use Photo. The 900×900 board preview feeds the [Pass 05 cell extraction flow](SUDOKU_SCANNER_CELL_SEGMENTATION.md). The existing OCR and historical benchmarks are retained.
 
 ## Candidate verification
 
