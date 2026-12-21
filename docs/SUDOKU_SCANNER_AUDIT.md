@@ -1,0 +1,39 @@
+# Sudoku Photo Scan 01 audit
+
+Sudoku Photo Scan remains Coming Soon. The current catalog entry is informational, the production destination registry has no scanner route, and the app has no camera or photo-library permission strings. Existing unit and UI tests cover the availability contract. Manual Sudoku retains its original entry and solver.
+
+Commit faee5f9 removed the scanner. The last implementation is at 348bca125581c0178ce603aab409fabb1bbf5948 in SudokuImageImport.swift, LogicPuzzleViews.swift, ContentView.swift, the availability catalog and registry, and the historical scanner fixtures and tests. The benchmark recovers only the recognition stages into the XCTest target. It uses the current Sudoku board and conflict validator. Stage observations replace UI progress callbacks, preserving recognition settings and the clue-count gate.
+
+## Historical pipeline and failure sources
+
+| Stage | Historical behavior | Failure sources |
+| --- | --- | --- |
+| Acquisition | SudokuImageImportView and its view model wrapped UIImagePickerController for camera and library. The camera required availability and AVFoundation authorization. Photos used read/write authorization and accepted limited access. The picker returned the original UIImage. Cancellation and an operation ID guarded asynchronous results. | The illustrated framing guide did not feed crop coordinates to the detector. Glare, focus, permissions, and library behavior need device testing. A system Photos picker could narrow library permissions. |
+| Orientation and pixels | CIImage was initialized with orientation application requested, translated to zero origin, rendered to CGImage, and wrapped at scale 1 with orientation up. Geometry used CGImage width and height in pixels rather than UIImage.size in points. | Verify orientation through UIImage and embedded EXIF decoding on Apple platforms. The new fixture exercises right-oriented UIImage metadata. Embedded EXIF and mirrored inputs are unverified. |
+| Preprocessing | The detector saw the full normalized raster. The contrast path first scaled the longest edge to at most 900 px, then used monochrome, contrast 1.35, and brightness 0.02. An additional pass used contrast 1.85 and sharpening 0.45. | Thin or dim strokes can disappear. Shadows and glare can survive. The enhanced image called “threshold” is contrast and sharpening. Each preprocessing call renders multiple intermediates even when the caller only uses one. |
+| Rectangle selection | VNDetectRectanglesRequest asked for up to eight candidates, aspect ratio 0.78–1.22, minimum size 0.30, and quadrature tolerance 18°. Ranking combined Vision confidence (55%), bounding-box squareness (25%), and relative area (20%). The winner needed a score of 0.35. | Page borders or other squares can win. Selection does not verify a 9×9 grid. Small, heavily skewed, weakly contrasted, or cropped grids can be missed. |
+| Coordinate conversion and correction | Normalized lower-left Vision points became upper-left pixel coordinates via x × width and (1 − y) × height. The corrector used height − y for Core Image, passing corners in TL, TR, BR, BL order. CIPerspectiveCorrection was followed by translation to zero origin and resampling to 900×900. | **Coordinate mismatch on images larger than 900 px.** Full-resolution corners are reused on a downscaled contrast raster without remapping them. The wrong region can be warped or clipped. The 1600×1600 control exercises the resize path. The corrected extent and grid geometry lack validation. |
+| Boundaries and crops | The rectified board was divided into equal ninths in top-to-bottom, left-to-right order. Each crop was integralized and inset 16% on each side, then enhanced. | Fixed padding can clip displaced digits or admit thick grid lines. Residual skew, uneven bounds, or orientation errors shift entire rows or columns despite a consistent row-major loop. |
+| Blank classification | Ink density counted raw provider bytes below 110 at one nominal pixel stride. Density below 0.006 bypassed OCR as blank. Density below 0.010 prevented accepting a digit. | Channel order, alpha, and row padding are not handled explicitly. Failed buffer access returns zero density. Shadows, line fragments, thin print and clipped glyphs can cross the thresholds incorrectly. |
+| OCR and confidence | VNRecognizeTextRequest used accurate mode, en-US, language correction off, custom words 1–9, and minimum text height 0.20. Original, enhanced, and inverted-enhanced crops competed by maximum confidence among single-digit results from the top three candidates per observation. Acceptance required 0.58; high confidence began at 0.82. | General text OCR can miss isolated digits. Custom words do not restrict the output alphabet. The max-confidence strategy can accept a confident mistake from one variant. Vision revision is implicit. The completion and handler-throw branches both resume the continuation, a risk to verify with Apple runtime error tests. |
+| Review and board handoff | The validator marked duplicate values in rows, columns, and boxes. Fewer than 17 accepted clues stopped the scan before review. The review allowed editing and clearing and required validation, sufficient clues, and no review-required cells before commit. Recognized values became givens at their row/column coordinates, then SudokuPhotoScanView opened the shared Sudoku result and uniqueness flow. | With no candidate confidence the validator turns some OCR misses from low confidence into blanks. Confident wrong values can pass duplicate validation. The clue gate discards partial boards. Solvability and uniqueness cannot verify what was printed. |
+
+## Component disposition
+
+| Disposition | Findings |
+| --- | --- |
+| Reliable and reusable by inspection | Explicit pixel-coordinate helpers, zero-origin normalization, row/column identities, SudokuBoard, and the existing conflict validator. Historical deterministic tests covered pixel-scale and coordinate math. |
+| Functional with improvement needed | Acquisition and cancellation, on-device recognition stages, accessible review and manual correction, and the solver handoff. Runtime reliability remains unverified. |
+| Incorrect or incomplete | Downscaled corner mapping, raw-byte ink density, grid validation, loss of uncertain blanks, and the release gate on partially read grids. The historical blur error had no corresponding blur measurement. |
+| Duplicated | Preprocessing produced unused intermediates, historical scale expectation files repeated a board, compatibility aliases repeated result and review names, and both Retake and Rescan selected the camera. |
+| Obsolete for this pass | Historical activation and production route, camera/photo permission keys, and the app-level UI test launch hooks -UITestSudokuPhotoScanFixture and -UITestSudokuScanReview. Those hooks exercised review UI with deterministic data. |
+
+Historical tests also covered digit parsing, scan mapping, conflict states, clue thresholds, stale operation cancellation, injected OCR failure, repository fixture boards, and capture permission strings. The cropped and heavily skewed rejection fixtures remain available in history. Prior assertions do not establish a measured baseline for this pass.
+
+## Implementation priorities
+
+1. Run the baseline on iOS and add off-center, embedded-orientation, and physical photo fixtures before changing recognition.
+2. Use a consistent raster for detection and correction. Verify grid topology and row/column mapping on asymmetric boards.
+3. Improve boundary fitting, grid-line suppression, and pixel-format-independent foreground measurement.
+4. Measure OCR alternatives and confidence calibration on held-out photos. Preserve uncertain cells and partial boards for review.
+5. Validate permissions, capture, cancellation, accessibility, review, and solver handoff on supported devices before making availability changes.

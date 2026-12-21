@@ -20,6 +20,19 @@ struct LogicPuzzleMenuView: View {
                     .buttonStyle(PlainButtonStyle())
                     .disabled(!descriptor.status.isInteractive)
                 }
+                #if DEBUG
+                if SudokuScannerUITestImage.isEnabled {
+                    NavigationLink(destination: SudokuPhotoScannerTestDestination()) {
+                        AppPuzzleCard(descriptor: PuzzleAvailabilityDescriptor(
+                            id: "sudoku-photo-scan-test", category: .logic, title: "Sudoku Photo Scan",
+                            shortDescription: "Take a photo of a printed Sudoku puzzle, review the detected numbers and solve it.",
+                            icon: "camera.viewfinder", status: .active
+                        ))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("scanner-debug-menu")
+                }
+                #endif
             }
         }
     }
@@ -67,6 +80,26 @@ struct SudokuInputView: View {
     @State private var selectedCoordinate = LogicGridCoordinate(row: 0, column: 0)
     @State private var validation = SudokuValidator.validate(.empty)
 
+    #if DEBUG
+    private var onImportedEdit: ((SudokuBoard) -> Void)?
+
+    init() {}
+
+    init(reviewedBoard: SudokuBoard, onEdit: @escaping (SudokuBoard) -> Void) {
+        _board = State(initialValue: reviewedBoard)
+        _validation = State(initialValue: SudokuValidator.validate(reviewedBoard))
+        onImportedEdit = onEdit
+    }
+    #endif
+
+    private var isImported: Bool {
+        #if DEBUG
+        onImportedEdit != nil
+        #else
+        false
+        #endif
+    }
+
     private var conflicts: Set<LogicGridCoordinate> { SudokuValidator.conflictingCoordinates(in: board) }
 
     var body: some View {
@@ -90,13 +123,18 @@ struct SudokuInputView: View {
                     }
 
                     validationSummary
+                    #if DEBUG
+                    if isImported, let advisory = SudokuImportedDraft.clueAdvisory(for: board.filledCount) {
+                        Text(advisory).appParagraph().accessibilityIdentifier("imported-sudoku-clue-advisory")
+                    }
+                    #endif
 
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) { secondaryActions }
                         VStack(spacing: 10) { secondaryActions }
                     }
 
-                    NavigationLink(destination: SudokuResultView(initialBoard: board)) {
+                    NavigationLink(destination: SudokuResultView(initialBoard: board, fromImport: isImported)) {
                         Text("Solve Sudoku")
                             .appButtonLabel()
                     }
@@ -142,20 +180,25 @@ struct SudokuInputView: View {
     }
 
     private func setSelectedValue(_ value: Int?) {
-        board = board.settingValue(value, at: selectedCoordinate, markGiven: value != nil)
-        refreshValidation()
+        updateBoard(board.settingValue(value, at: selectedCoordinate, markGiven: value != nil))
     }
 
     private func loadExample() {
-        board = .example
         selectedCoordinate = LogicGridCoordinate(row: 0, column: 0)
-        refreshValidation()
+        updateBoard(.example)
     }
 
     private func reset() {
-        board = .empty
         selectedCoordinate = LogicGridCoordinate(row: 0, column: 0)
+        updateBoard(.empty)
+    }
+
+    private func updateBoard(_ next: SudokuBoard) {
+        board = next
         refreshValidation()
+        #if DEBUG
+        onImportedEdit?(next)
+        #endif
     }
 
     private func refreshValidation() {
@@ -306,11 +349,14 @@ enum SudokuLayout {
 
 struct SudokuResultView: View {
     let initialBoard: SudokuBoard
+    var fromImport = false
+
+    @Environment(\.dismiss) private var dismiss
 
     @State private var solveState: SolveState = .idle
     @State private var result: SudokuSolveResult?
     @State private var isSolving = false
-    @State private var didFinish = false
+    @State private var didCancel = false
     @State private var solveTask: Task<Void, Never>?
     @State private var solveID = UUID()
 
@@ -318,7 +364,7 @@ struct SudokuResultView: View {
         AppScreenContainer(title: "Sudoku Result", subtitle: "Every solve ends in a clear result state.") {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text(solveState.friendlyTitle)
+                        Text(displayTitle)
                             .font(AppTextStyle.h1)
                             .foregroundColor(statusColor)
                         if isSolving {
@@ -363,10 +409,16 @@ struct SudokuResultView: View {
                                 }
                             }
                         }
+                    } else if didCancel {
+                        Text("The solve was stopped. Your puzzle is still editable.")
+                            .appParagraph()
                     } else {
                         Text("Preparing Sudoku solver…")
                             .font(AppTextStyle.paragraph)
                             .foregroundColor(AppTheme.secondaryText)
+                    }
+                    if fromImport {
+                        importedResultActions
                     }
                 }
                 .appCardStyle()
@@ -374,6 +426,31 @@ struct SudokuResultView: View {
         }
         .onAppear { solveSudoku() }
         .onDisappear { cancelSolve() }
+    }
+
+    private var displayTitle: String {
+        if didCancel { return "Solve cancelled" }
+        if fromImport, initialBoard.isComplete, result?.isSolved == true {
+            return SolveState.alreadySolved.friendlyTitle
+        }
+        return solveState.friendlyTitle
+    }
+
+    @ViewBuilder
+    private var importedResultActions: some View {
+        if isSolving {
+            Button("Cancel Solve") {
+                cancelSolve()
+                didCancel = true
+                solveState = .idle
+            }
+            .buttonStyle(AppSecondaryButtonStyle())
+        } else if didCancel || result?.isSolved == false {
+            Text("Return to the imported puzzle to check or edit its clues.").appParagraph()
+            Button("Return to Puzzle") { dismiss() }
+                .buttonStyle(AppPrimaryButtonStyle())
+                .accessibilityIdentifier("sudoku-return-to-import")
+        }
     }
 
     private var statusColor: Color {
@@ -387,7 +464,7 @@ struct SudokuResultView: View {
     private func solveSudoku() {
         guard result == nil else { return }
         cancelSolve()
-        didFinish = false
+        didCancel = false
         let requestID = UUID()
         solveID = requestID
         let options = SudokuSolveOptions(maxNodes: 500_000, timeout: 5)
@@ -413,7 +490,6 @@ struct SudokuResultView: View {
     }
 
     private func finish(with solveResult: SudokuSolveResult) {
-        didFinish = true
         result = solveResult
         solveState = solveResult.state
         isSolving = false

@@ -26,6 +26,13 @@ struct AppRootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("PreferredAppearance") private var preferredAppearance = AppAppearanceOption.system.rawValue
 
+    #if DEBUG
+    @State private var showSudokuReviewFixture =
+        ProcessInfo.processInfo.arguments.contains("-UITestSudokuPhotoReview")
+    @State private var showSudokuAcquisition =
+        ProcessInfo.processInfo.arguments.contains("-DebugSudokuPhotoAcquisition")
+    #endif
+
     var body: some View {
         Group {
             switch launchState.phase {
@@ -40,7 +47,20 @@ struct AppRootView: View {
                         }
                     }
             case .main:
+                #if DEBUG
+                if showSudokuReviewFixture {
+                    SudokuReviewFixtureView {
+                        showSudokuReviewFixture = false
+                        showSudokuAcquisition = true
+                    }
+                } else if showSudokuAcquisition {
+                    SudokuPhotoAcquisitionDemo { showSudokuAcquisition = false }
+                } else {
+                    ContentView()
+                }
+                #else
                 ContentView()
+                #endif
             }
         }
         // Apply the persisted choice above every production screen, including splash.
