@@ -1,6 +1,6 @@
 # Sudoku Photo Scan 05 cell segmentation and digit isolation
 
-Sudoku Photo Scan stays Coming Soon. In the Debug flow, confirm the crop, rotate it if needed, and select **Extract Cells**. The flow reports how many cells are likely blank or uncertain. It stops before OCR. The legacy scanner benchmark remains available for comparison in later passes.
+Sudoku Photo Scan stays Coming Soon. In the Debug flow, confirm the crop, rotate it if needed, and select **Extract Cells**. The flow reports how many cells are likely blank or uncertain. The extracted cells feed the [Pass 06 Debug recognition and review flow](SUDOKU_SCANNER_VISION_OCR.md). The legacy scanner benchmark remains available for comparison in later passes.
 
 ## Segmentation strategy
 

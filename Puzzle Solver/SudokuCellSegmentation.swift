@@ -13,6 +13,8 @@ struct SudokuCellMeasurements: Encodable {
     let retainedComponents: Int
     let suppressedLinePixels: Int
     let distanceFromCellBoundary: CGFloat?
+    let foregroundAspectRatio: CGFloat?
+    let foregroundHeightRatio: CGFloat
 }
 
 struct SudokuSegmentedCellRecord {
@@ -271,7 +273,9 @@ final class SudokuCellSegmentation {
         let measurements = SudokuCellMeasurements(
             foregroundRatio: foreground, centralInkDensity: Double(central) / Double(center.width * center.height),
             largestComponentPixels: largest?.pixels.count ?? 0, retainedComponents: retained.count,
-            suppressedLinePixels: suppressed, distanceFromCellBoundary: nearest
+            suppressedLinePixels: suppressed, distanceFromCellBoundary: nearest,
+            foregroundAspectRatio: boardBounds.map { $0.width / $0.height },
+            foregroundHeightRatio: (boardBounds?.height ?? 0) / original.height
         )
         let processed: CGImage
         if bounds.isNull && content == .uncertain {

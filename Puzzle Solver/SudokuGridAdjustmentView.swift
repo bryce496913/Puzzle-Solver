@@ -22,6 +22,11 @@ struct SudokuGridAdjustmentView: View {
     @State private var segmentationRequest: UUID?
     @State private var segmentation: SudokuCellSegmentationResult?
     @State private var segmentationError: String?
+    @State private var recognition: SudokuRecognitionResult?
+    @State private var recognitionRequest: UUID?
+    @State private var recognitionProgress: SudokuRecognitionProgress?
+    @State private var recognitionError: String?
+    @State private var reviewing = false
 
     private struct CropRequest: Identifiable {
         let id = UUID()
@@ -43,28 +48,46 @@ struct SudokuGridAdjustmentView: View {
                     .accessibilityLabel("Straightened Sudoku board")
                 Button("Rotate 90° clockwise") { confirm(turns: turns + 1) }
                     .buttonStyle(AppPrimaryButtonStyle())
-                    .disabled(cropRequest != nil || segmentationRequest != nil)
+                    .disabled(cropRequest != nil || segmentationRequest != nil || recognitionRequest != nil)
                 Button("Adjust Corners") {
                     corrected = nil
                     turns = 0
                     error = nil
                     segmentation = nil
                     segmentationError = nil
+                    clearRecognition()
                 }
                 .buttonStyle(AppSecondaryButtonStyle())
-                .disabled(cropRequest != nil || segmentationRequest != nil)
+                .disabled(cropRequest != nil || segmentationRequest != nil || recognitionRequest != nil)
                 if let segmentation {
                     let blank = segmentation.cells.filter { $0.content == .likelyBlank }.count
                     let uncertain = segmentation.cells.filter { $0.content == .uncertain }.count
                     Text("\(segmentation.cells.count) cells extracted · \(blank) likely blank · \(uncertain) uncertain")
                         .appParagraph()
+                    if let recognition {
+                        let flagged = recognition.cells.filter(\.requiresReview).count
+                        Button("Review Digits (\(flagged) flagged)") { reviewing = true }
+                            .buttonStyle(AppPrimaryButtonStyle())
+                    } else {
+                        Button("Read Digits") {
+                            recognitionError = nil
+                            recognitionProgress = nil
+                            recognitionRequest = UUID()
+                        }
+                        .buttonStyle(AppPrimaryButtonStyle())
+                        .disabled(recognitionRequest != nil || cropRequest != nil)
+                    }
+                    if let progress = recognitionProgress, recognitionRequest != nil {
+                        ProgressView(progress.phase.rawValue, value: Double(progress.completed), total: Double(progress.total))
+                    }
+                    if let recognitionError { Text(recognitionError).appParagraph() }
                 } else {
                     Button("Extract Cells") {
                         segmentationError = nil
                         segmentationRequest = UUID()
                     }
                     .buttonStyle(AppPrimaryButtonStyle())
-                    .disabled(cropRequest != nil || segmentationRequest != nil)
+                    .disabled(cropRequest != nil || segmentationRequest != nil || recognitionRequest != nil)
                 }
                 if let segmentationError { Text(segmentationError).appParagraph() }
                 if segmentationRequest != nil { ProgressView("Extracting cells…") }
@@ -104,6 +127,14 @@ struct SudokuGridAdjustmentView: View {
         }
         .task(id: segmentationRequest) {
             if segmentationRequest != nil { await segmentBoard() }
+        }
+        .task(id: recognitionRequest) {
+            if let request = recognitionRequest { await readDigits(request) }
+        }
+        .sheet(isPresented: $reviewing) {
+            if let recognition {
+                SudokuRecognitionReviewView(result: recognition) { self.recognition = $0 }
+            }
         }
     }
 
@@ -241,6 +272,7 @@ struct SudokuGridAdjustmentView: View {
             corrected = result
             segmentation = nil
             segmentationError = nil
+            clearRecognition()
             turns = request.turns
         } catch is CancellationError {
             return
@@ -264,6 +296,36 @@ struct SudokuGridAdjustmentView: View {
             segmentationError = error.localizedDescription
         }
         segmentationRequest = nil
+    }
+
+
+    private func readDigits(_ request: UUID) async {
+        guard let segmentation else { return }
+        do {
+            let result = try await SudokuDigitRecognition().recognize(segmentation) { progress in
+                await MainActor.run {
+                    if recognitionRequest == request { recognitionProgress = progress }
+                }
+            }
+            try Task.checkCancellation()
+            guard recognitionRequest == request else { return }
+            recognition = result
+            reviewing = true
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, recognitionRequest == request else { return }
+            recognitionError = "The digits couldn’t be read. Retry or adjust the crop."
+        }
+        recognitionRequest = nil
+    }
+
+    private func clearRecognition() {
+        recognition = nil
+        recognitionRequest = nil
+        recognitionProgress = nil
+        recognitionError = nil
+        reviewing = false
     }
 
 }
