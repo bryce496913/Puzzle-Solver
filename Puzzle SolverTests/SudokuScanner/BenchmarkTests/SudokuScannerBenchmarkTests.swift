@@ -1,5 +1,6 @@
 import UIKit
 import XCTest
+@testable import Puzzle_Solver
 
 final class SudokuScannerBenchmarkTests: XCTestCase {
     private struct Fixture: Decodable {
@@ -20,12 +21,18 @@ final class SudokuScannerBenchmarkTests: XCTestCase {
     // only after process has awaited that worker, including on the error path.
     private final class Trace {
         var detection: (image: UIImage, corners: [CGPoint], confidence: Float)?
+        #if DEBUG
+        var quality: SudokuImageQuality?
+        #endif
         var board: UIImage?
         var crops: [SudokuSegmentedCell] = []
         var cells: [SudokuDetectedCell] = []
 
         func observe(_ event: SudokuScanObservation) {
             switch event {
+            #if DEBUG
+            case let .quality(quality): self.quality = quality
+            #endif
             case let .detection(image, corners, confidence): detection = (image, corners, confidence)
             case let .correctedBoard(image): board = image
             case let .segmentedCells(cells): crops = cells
@@ -50,11 +57,15 @@ final class SudokuScannerBenchmarkTests: XCTestCase {
         let detectorConfidence: Float?
         let corners: [CGPoint]?
         let outcome: String
+        #if DEBUG
+        var quality: SudokuImageQuality? = nil
+        #endif
         let metrics: SudokuBenchmarkMetrics
         let cells: [CellReport]
     }
 
     private struct Report: Encodable {
+        let preprocessing: String
         let runtime: String
         let deviceModel: String
         let metrics: SudokuBenchmarkMetrics
@@ -64,6 +75,16 @@ final class SudokuScannerBenchmarkTests: XCTestCase {
     }
 
     func testHistoricalVisionBaseline() async throws {
+        try await benchmark(.legacy)
+    }
+
+    #if DEBUG
+    func testNormalizedVisionBenchmark() async throws {
+        try await benchmark(.normalized)
+    }
+    #endif
+
+    private func benchmark(_ preprocessing: SudokuScanCoordinator.Preprocessing) async throws {
         let bundle = Bundle(for: Self.self)
         let manifest = try XCTUnwrap(bundle.url(
             forResource: "manifest", withExtension: "json",
@@ -89,7 +110,7 @@ final class SudokuScannerBenchmarkTests: XCTestCase {
             var outcome = "returnedBoard"
             let start = ProcessInfo.processInfo.systemUptime
             do {
-                result = try await scanner.process(image: image, observe: trace.observe)
+                result = try await scanner.process(image: image, preprocessing: preprocessing, observe: trace.observe)
             } catch SudokuImageImportError.boardCouldNotBeDetected {
                 detectionFailure = true
                 outcome = "boardCouldNotBeDetected"
@@ -142,15 +163,20 @@ final class SudokuScannerBenchmarkTests: XCTestCase {
                            recognizedDigit: predictions[index], confidence: cellsByIndex[index]?.confidence,
                            reviewState: cellsByIndex[index]?.reviewState.rawValue, inkDensity: ink[index])
             }
-            reports.append(FixtureReport(
+            var report = FixtureReport(
                 id: fixture.id, expectedDetection: fixture.expectedDetection,
                 detectorConfidence: trace.detection?.confidence, corners: trace.detection?.corners,
                 outcome: outcome, metrics: metrics, cells: cellReports
-            ))
+            )
+            #if DEBUG
+            report.quality = trace.quality
+            #endif
+            reports.append(report)
             attachDiagnostics(fixture: fixture.id, original: image, trace: trace)
         }
 
         let report = Report(
+            preprocessing: preprocessing.rawValue,
             runtime: ProcessInfo.processInfo.operatingSystemVersionString,
             deviceModel: await MainActor.run { UIDevice.current.model },
             metrics: totals, digitAccuracy: totals.digitAccuracy,
@@ -160,7 +186,8 @@ final class SudokuScannerBenchmarkTests: XCTestCase {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let json = try encoder.encode(report)
         let attachment = XCTAttachment(data: json, uniformTypeIdentifier: "public.json")
-        attachment.name = "sudoku-scanner-baseline.json"
+        attachment.name = preprocessing == .legacy
+            ? "sudoku-scanner-baseline.json" : "sudoku-scanner-\(preprocessing.rawValue).json"
         attachment.lifetime = .keepAlways
         add(attachment)
         print("Sudoku scanner benchmark: \(String(decoding: json, as: UTF8.self))")

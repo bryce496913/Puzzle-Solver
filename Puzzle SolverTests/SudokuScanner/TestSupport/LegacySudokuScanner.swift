@@ -89,6 +89,9 @@ protocol SudokuCellRecognizing {
 }
 
 enum SudokuScanObservation {
+    #if DEBUG
+    case quality(SudokuImageQuality)
+    #endif
     case detection(normalizedImage: UIImage, corners: [CGPoint], confidence: Float)
     case correctedBoard(UIImage)
     case segmentedCells([SudokuSegmentedCell])
@@ -96,6 +99,13 @@ enum SudokuScanObservation {
 }
 
 final class SudokuScanCoordinator {
+    enum Preprocessing: String {
+        case legacy
+        #if DEBUG
+        case normalized
+        #endif
+    }
+
     typealias OCR = ([SudokuSegmentedCell]) async throws -> [SudokuDetectedCell]
     private let preprocessor: SudokuImagePreprocessor
     private let detector: SudokuBoardDetector
@@ -128,16 +138,35 @@ final class SudokuScanCoordinator {
     }
     func process(
         image: UIImage,
+        preprocessing: Preprocessing = .legacy,
         observe: @escaping (SudokuScanObservation) -> Void = { _ in }
     ) async throws -> SudokuScanResult {
         let worker = Task.detached(priority: .userInitiated) { [preprocessor, detector, corrector, segmenter, recognize] in
             try Task.checkCancellation()
-            let prepared = try preprocessor.prepare(image)
-            try Task.checkCancellation()
-            let detection = try detector.detectBoard(in: prepared.normalized)
-            observe(.detection(normalizedImage: prepared.normalized, corners: detection.corners, confidence: detection.confidence))
-            try Task.checkCancellation()
-            let board = try corrector.correct(image: prepared.contrast, detection: detection)
+            let board: UIImage
+            switch preprocessing {
+            case .legacy:
+                let prepared = try preprocessor.prepare(image)
+                try Task.checkCancellation()
+                let detection = try detector.detectBoard(in: prepared.normalized)
+                observe(.detection(normalizedImage: prepared.normalized, corners: detection.corners, confidence: detection.confidence))
+                try Task.checkCancellation()
+                board = try corrector.correct(image: prepared.contrast, detection: detection)
+            #if DEBUG
+            case .normalized:
+                let prepared = try await SudokuImagePreprocessing().prepare(image)
+                observe(.quality(prepared.quality))
+                let grid = UIImage(cgImage: prepared.detection, scale: 1, orientation: .up)
+                let detection = try detector.detectBoard(in: grid)
+                observe(.detection(normalizedImage: grid, corners: detection.corners, confidence: detection.confidence))
+                try Task.checkCancellation()
+                let originalCorners = detection.corners.map(prepared.geometry.originalPoint(fromDetection:))
+                board = try corrector.correct(
+                    raster: prepared.digits,
+                    detection: SudokuBoardDetection(corners: originalCorners, confidence: detection.confidence)
+                )
+            #endif
+            }
             observe(.correctedBoard(board))
             try Task.checkCancellation()
             let segments = try segmenter.segment(board)
@@ -242,9 +271,19 @@ final class SudokuPerspectiveCorrector {
     private let context = CIContext()
     func correct(image: UIImage, detection: SudokuBoardDetection) throws -> UIImage {
         guard let cg = image.cgImage else { throw SudokuImageImportError.imageCouldNotBeLoaded }
+        return try correct(raster: CIImage(cgImage: cg), detection: detection)
+    }
+
+    func correct(raster ci: CIImage, detection: SudokuBoardDetection) throws -> UIImage {
         guard detection.corners.count == 4 else { throw SudokuImageImportError.incorrectCrop }
-        let ci = CIImage(cgImage: cg); let height = CGFloat(cg.height)
-        func vector(_ point: CGPoint) -> CIVector { CIVector(x: point.x, y: height - point.y) }
+        func vector(_ point: CGPoint) -> CIVector {
+            #if DEBUG
+            let projected = SudokuPixelGeometry.coreImagePoint(fromUpright: point, extent: ci.extent)
+            return CIVector(x: projected.x, y: projected.y)
+            #else
+            return CIVector(x: point.x + ci.extent.minX, y: ci.extent.maxY - point.y)
+            #endif
+        }
         let corrected = ci.applyingFilter("CIPerspectiveCorrection", parameters: ["inputTopLeft": vector(detection.corners[0]), "inputTopRight": vector(detection.corners[1]), "inputBottomRight": vector(detection.corners[2]), "inputBottomLeft": vector(detection.corners[3])])
         let canonical = SudokuImageGeometry.zeroOrigin(corrected)
         let square = canonical.transformed(by: CGAffineTransform(scaleX: SudokuScanConfiguration.processingBoardSize / max(canonical.extent.width, 1), y: SudokuScanConfiguration.processingBoardSize / max(canonical.extent.height, 1)))
