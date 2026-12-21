@@ -1,6 +1,6 @@
 # Sudoku Photo Scan 06 Vision OCR
 
-Sudoku Photo Scan remains Coming Soon. In the Debug scanner, confirm a crop, select Extract Cells, then Read Digits. The review grid displays conflicts and uncertain cells. A user can enter a corrected digit or explicitly confirm a blank. This flow does not solve the puzzle or publish a result into the production Sudoku screen.
+Sudoku Photo Scan remains Coming Soon. In the Debug scanner, confirm a crop, select Extract Cells, then Read Digits. The review grid displays conflicts and uncertain cells. A user can enter a corrected digit or explicitly confirm a blank. The [Pass 07 review flow](SUDOKU_SCANNER_REVIEW.md) opens editable Sudoku entry only after explicit import confirmation. It does not start solving.
 
 ## Recognition and confidence
 

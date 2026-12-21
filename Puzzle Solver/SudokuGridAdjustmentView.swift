@@ -132,8 +132,16 @@ struct SudokuGridAdjustmentView: View {
             if let request = recognitionRequest { await readDigits(request) }
         }
         .sheet(isPresented: $reviewing) {
-            if let recognition {
-                SudokuRecognitionReviewView(result: recognition) { self.recognition = $0 }
+            if let recognition, let board = corrected, let segmentation {
+                SudokuRecognitionReviewView(
+                    result: recognition, source: board,
+                    cellBounds: segmentation.cells.map(\.originalBounds),
+                    onEdit: { self.recognition = $0 },
+                    onRescan: {
+                        reviewing = false
+                        chooseAnother()
+                    }
+                )
             }
         }
     }

@@ -215,6 +215,69 @@ final class SudokuDigitRecognitionTests: XCTestCase {
         }
     }
 
+    func testReviewGatesImportAndUndoRestoresEvidenceAndConflictState() throws {
+        var result = reviewResult()
+        let before = result.cells[1]
+        XCTAssertNil(result.reviewedBoard())
+        XCTAssertEqual(result.nextIssue(after: 0), 1)
+        result.confirm(1, at: 1)
+        XCTAssertEqual(result.cells[0].status, .highConfidenceDigit)
+        XCTAssertEqual(result.cells[1].originalDigit, 8)
+        XCTAssertEqual(result.cells[1].originalStatus, .highConfidenceDigit)
+        XCTAssertEqual(result.cells[1].ocrConfidence, 0.90)
+        XCTAssertEqual(result.nextIssue(after: 1), 11)
+
+        result.restore(before)
+        XCTAssertEqual(result.cells[0].status, .conflictingDigit)
+        XCTAssertEqual(result.cells[1].status, .conflictingDigit)
+
+        result.confirm(1, at: 1)
+        result.clear(at: 1)
+        XCTAssertNil(result.cells[1].digit)
+        XCTAssertEqual(result.cells[1].status, .clearedNeedsConfirmation)
+        XCTAssertNil(result.reviewedBoard())
+        result.confirm(nil, at: 1)
+        XCTAssertEqual(result.cells[1].status, .userConfirmedBlank)
+        XCTAssertEqual(result.nextIssue(after: 1), 11)
+        result.confirm(6, at: 11)
+        XCTAssertEqual(result.nextIssue(after: 11), 2)
+        XCTAssertNil(result.reviewedBoard())
+
+        result.confirm(3, at: 2)
+        let board = try XCTUnwrap(result.reviewedBoard())
+        XCTAssertEqual(board.cells[0][0].value, 8)
+        XCTAssertNil(board.cells[0][1].value)
+        XCTAssertEqual(board.cells[0][2].value, 3)
+        XCTAssertEqual(board.cells[1][2].value, 6)
+    }
+
+    func testReviewRejectsInvalidValueAndIncompleteLayout() {
+        let valid = reviewResult()
+        let invalid = reviewResult(first: 10)
+        XCTAssertNil(invalid.reviewedBoard())
+        XCTAssertTrue(invalid.importExplanation?.contains("valid digits") == true)
+        let incomplete = SudokuRecognitionResult(cells: Array(valid.cells.dropLast()),
+                                                 initialRequests: 0, retryRequests: 0, revision: 3)
+        XCTAssertNil(incomplete.reviewedBoard())
+    }
+
+    private func reviewResult(first: Int = 8) -> SudokuRecognitionResult {
+        let digits = [0: first, 1: 8, 2: 3]
+        let cells = (0..<81).map { index -> SudokuCellRecognition in
+            let status: SudokuRecognitionStatus
+            switch index {
+            case 0, 1: status = .highConfidenceDigit
+            case 2: status = .lowConfidenceDigit
+            case 11: status = .unrecognizedPrintedContent
+            default: status = .confirmedBlank
+            }
+            return SudokuCellRecognition(row: index / 9, column: index % 9, digit: digits[index],
+                                         ocrConfidence: 0.90, alternatives: [], agreeingVariants: 1,
+                                         attemptedVariants: 1, foregroundConfidence: 0.9, evidenceStatus: status)
+        }
+        return SudokuRecognitionResult(cells: cells, initialRequests: 4, retryRequests: 0, revision: 3)
+    }
+
     private func resource(_ name: String, ext: String) throws -> URL {
         try XCTUnwrap(Bundle(for: Self.self).url(
             forResource: name, withExtension: ext, subdirectory: "Fixtures/CellSegmentation"

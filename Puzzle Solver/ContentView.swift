@@ -27,6 +27,8 @@ struct AppRootView: View {
     @AppStorage("PreferredAppearance") private var preferredAppearance = AppAppearanceOption.system.rawValue
 
     #if DEBUG
+    @State private var showSudokuReviewFixture =
+        ProcessInfo.processInfo.arguments.contains("-UITestSudokuPhotoReview")
     @State private var showSudokuAcquisition =
         ProcessInfo.processInfo.arguments.contains("-DebugSudokuPhotoAcquisition")
     #endif
@@ -46,7 +48,12 @@ struct AppRootView: View {
                     }
             case .main:
                 #if DEBUG
-                if showSudokuAcquisition {
+                if showSudokuReviewFixture {
+                    SudokuReviewFixtureView {
+                        showSudokuReviewFixture = false
+                        showSudokuAcquisition = true
+                    }
+                } else if showSudokuAcquisition {
                     SudokuPhotoAcquisitionDemo { showSudokuAcquisition = false }
                 } else {
                     ContentView()

@@ -67,6 +67,15 @@ struct SudokuInputView: View {
     @State private var selectedCoordinate = LogicGridCoordinate(row: 0, column: 0)
     @State private var validation = SudokuValidator.validate(.empty)
 
+    #if DEBUG
+    init() {}
+
+    init(reviewedBoard: SudokuBoard) {
+        _board = State(initialValue: reviewedBoard)
+        _validation = State(initialValue: SudokuValidator.validate(reviewedBoard))
+    }
+    #endif
+
     private var conflicts: Set<LogicGridCoordinate> { SudokuValidator.conflictingCoordinates(in: board) }
 
     var body: some View {

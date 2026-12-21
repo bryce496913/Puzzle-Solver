@@ -6,7 +6,7 @@ import Foundation
 
 enum SudokuRecognitionStatus: String, Encodable {
     case confirmedBlank, highConfidenceDigit, lowConfidenceDigit, unrecognizedPrintedContent
-    case conflictingDigit, manuallyCorrected, userConfirmedBlank
+    case conflictingDigit, manuallyCorrected, userConfirmedBlank, clearedNeedsConfirmation
 }
 
 struct SudokuOCRCandidate: Equatable, Encodable {
@@ -25,7 +25,9 @@ struct SudokuCellRecognition: Identifiable, Encodable {
     let row: Int
     let column: Int
     var id: Int { row * 9 + column }
-    var digit: Int?
+    private(set) var digit: Int?
+    let originalDigit: Int?
+    let originalStatus: SudokuRecognitionStatus
     let ocrConfidence: Float?
     let alternatives: [SudokuRankedDigit]
     let agreeingVariants: Int
@@ -40,6 +42,8 @@ struct SudokuCellRecognition: Identifiable, Encodable {
         self.row = row
         self.column = column
         self.digit = digit
+        self.originalDigit = digit
+        self.originalStatus = evidenceStatus
         self.ocrConfidence = ocrConfidence
         self.alternatives = alternatives
         self.agreeingVariants = agreeingVariants
@@ -52,12 +56,19 @@ struct SudokuCellRecognition: Identifiable, Encodable {
 
     var requiresReview: Bool {
         hasConflict || evidenceStatus == .lowConfidenceDigit || evidenceStatus == .unrecognizedPrintedContent
+            || evidenceStatus == .clearedNeedsConfirmation
     }
 
     mutating func confirm(_ value: Int?) {
         guard value.map(SudokuBoard.validDigits.contains) ?? true else { return }
         digit = value
         evidenceStatus = value == nil ? .userConfirmedBlank : .manuallyCorrected
+    }
+
+    fileprivate mutating func clear() {
+        guard digit != nil else { return }
+        digit = nil
+        evidenceStatus = .clearedNeedsConfirmation
     }
 }
 
@@ -81,11 +92,63 @@ struct SudokuRecognitionResult {
         refreshConflicts()
     }
 
-    private mutating func refreshConflicts() {
+    mutating func clear(at index: Int) {
+        guard cells.indices.contains(index) else { return }
+        cells[index].clear()
+        refreshConflicts()
+    }
+
+    mutating func restore(_ cell: SudokuCellRecognition) {
+        guard cells.indices.contains(cell.id) else { return }
+        cells[cell.id] = cell
+        refreshConflicts()
+    }
+
+    private var hasCompleteLayout: Bool {
+        cells.count == 81 && cells.enumerated().allSatisfy { index, cell in
+            cell.row == index / 9 && cell.column == index % 9
+        }
+    }
+
+    var importExplanation: String? {
+        guard hasCompleteLayout,
+              cells.allSatisfy({ $0.digit.map(SudokuBoard.validDigits.contains) ?? true }) else {
+            return "Import requires 81 cells with valid digits or blanks."
+        }
+        if cells.contains(where: \.hasConflict) { return "Resolve duplicate digits before importing." }
+        if cells.contains(where: { $0.status == .unrecognizedPrintedContent || $0.status == .clearedNeedsConfirmation }) {
+            return "Enter a digit or confirm blank for unresolved cells before importing."
+        }
+        if cells.contains(where: \.requiresReview) { return "Confirm or correct each low-confidence digit before importing." }
+        return nil
+    }
+
+    func reviewedBoard() -> SudokuBoard? {
+        guard importExplanation == nil else { return nil }
+        return makeBoard()
+    }
+
+    func nextIssue(after index: Int) -> Int? {
+        for priority in [[SudokuRecognitionStatus.conflictingDigit],
+                         [.unrecognizedPrintedContent, .clearedNeedsConfirmation],
+                         [.lowConfidenceDigit]] {
+            let issues = cells.filter { priority.contains($0.status) }
+            let next = issues.first { $0.id > index } ?? issues.first
+            if let next { return next.id }
+        }
+        return nil
+    }
+
+    private func makeBoard() -> SudokuBoard {
         let values: [[Int?]] = (0..<9).map { row in
             cells[(row * 9)..<(row * 9 + 9)].map(\.digit)
         }
-        let conflicts = SudokuValidator.conflictingCoordinates(in: SudokuBoard(values: values))
+        return SudokuBoard(values: values)
+    }
+
+    private mutating func refreshConflicts() {
+        guard hasCompleteLayout else { return }
+        let conflicts = SudokuValidator.conflictingCoordinates(in: makeBoard())
         for index in cells.indices {
             let coordinate = LogicGridCoordinate(row: cells[index].row, column: cells[index].column)
             cells[index].hasConflict = conflicts.contains(coordinate)
