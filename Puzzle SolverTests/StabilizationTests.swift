@@ -266,9 +266,14 @@ final class StabilizationTests: XCTestCase {
 }
 
 final class ProductionPrivacyTests: XCTestCase {
-    func testRemovedScannerHasNoCameraOrPhotoPermissions() throws {
+    func testScannerHasOnlyTheDevelopmentCameraPermission() throws {
         let info = try XCTUnwrap(Bundle.main.infoDictionary)
+        #if DEBUG
+        XCTAssertEqual(info["NSCameraUsageDescription"] as? String,
+                       "Take a photo of a Sudoku grid for on-device puzzle entry.")
+        #else
         XCTAssertNil(info["NSCameraUsageDescription"])
+        #endif
         XCTAssertNil(info["NSPhotoLibraryUsageDescription"])
         XCTAssertNil(info["NSPhotoLibraryAddUsageDescription"])
     }
