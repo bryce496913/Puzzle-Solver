@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AD5600010000000000000003 /* SudokuGridDetectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5600000000000000000003 /* SudokuGridDetectionTests.swift */; };
+		AD5600010000000000000002 /* SudokuGridAdjustmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5600000000000000000002 /* SudokuGridAdjustmentView.swift */; };
+		AD5600010000000000000001 /* SudokuGridDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5600000000000000000001 /* SudokuGridDetection.swift */; };
 		AD5500010000000000000002 /* SudokuImagePreprocessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5500000000000000000002 /* SudokuImagePreprocessingTests.swift */; };
 		AD5500010000000000000001 /* SudokuImagePreprocessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5500000000000000000001 /* SudokuImagePreprocessing.swift */; };
 		AD5400010000000000000004 /* SudokuPhotoAcquisitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5400000000000000000004 /* SudokuPhotoAcquisitionTests.swift */; };
@@ -81,6 +84,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AD5600000000000000000003 /* SudokuGridDetectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/GridDetectionTests/SudokuGridDetectionTests.swift; sourceTree = "<group>"; };
+		AD5600000000000000000002 /* SudokuGridAdjustmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuGridAdjustmentView.swift; sourceTree = "<group>"; };
+		AD5600000000000000000001 /* SudokuGridDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuGridDetection.swift; sourceTree = "<group>"; };
 		AD5500000000000000000002 /* SudokuImagePreprocessingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/PreprocessingTests/SudokuImagePreprocessingTests.swift; sourceTree = "<group>"; };
 		AD5500000000000000000001 /* SudokuImagePreprocessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuImagePreprocessing.swift; sourceTree = "<group>"; };
 		AD5400000000000000000004 /* SudokuPhotoAcquisitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/AcquisitionTests/SudokuPhotoAcquisitionTests.swift; sourceTree = "<group>"; };
@@ -198,6 +204,8 @@
 				EE18DB772B939DD000B3843E /* PuzzleSolver.swift */,
 				AA0000022B00000100000001 /* LogicPuzzleModels.swift */,
 				AA0000042B00000100000001 /* LogicPuzzleViews.swift */,
+				AD5600000000000000000002 /* SudokuGridAdjustmentView.swift */,
+				AD5600000000000000000001 /* SudokuGridDetection.swift */,
 				AD5500000000000000000001 /* SudokuImagePreprocessing.swift */,
 				AD5400000000000000000003 /* SudokuPhotoAcquisitionView.swift */,
 				AD5400000000000000000002 /* SudokuPhotoPickers.swift */,
@@ -244,6 +252,7 @@
 			isa = PBXGroup;
 			children = (
 				EE82B6772B69931700B2BC49 /* Puzzle_SolverTests.swift */,
+				AD5600000000000000000003 /* SudokuGridDetectionTests.swift */,
 				AD5500000000000000000002 /* SudokuImagePreprocessingTests.swift */,
 				AD5400000000000000000004 /* SudokuPhotoAcquisitionTests.swift */,
 				AD5300000000000000000004 /* Fixtures */,
@@ -405,6 +414,8 @@
 				EE18DB782B939DD000B3843E /* PuzzleSolver.swift in Sources */,
 				AA0000012B00000100000001 /* LogicPuzzleModels.swift in Sources */,
 				AA0000032B00000100000001 /* LogicPuzzleViews.swift in Sources */,
+				AD5600010000000000000002 /* SudokuGridAdjustmentView.swift in Sources */,
+				AD5600010000000000000001 /* SudokuGridDetection.swift in Sources */,
 				AD5500010000000000000001 /* SudokuImagePreprocessing.swift in Sources */,
 				AD5400010000000000000003 /* SudokuPhotoAcquisitionView.swift in Sources */,
 				AD5400010000000000000002 /* SudokuPhotoPickers.swift in Sources */,
@@ -446,6 +457,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EE82B6782B69931700B2BC49 /* Puzzle_SolverTests.swift in Sources */,
+				AD5600010000000000000003 /* SudokuGridDetectionTests.swift in Sources */,
 				AD5500010000000000000002 /* SudokuImagePreprocessingTests.swift in Sources */,
 				AD5400010000000000000004 /* SudokuPhotoAcquisitionTests.swift in Sources */,
 				AD5300010000000000000003 /* SudokuScannerBenchmarkTests.swift in Sources */,

@@ -1,6 +1,6 @@
 # Sudoku Photo Scan 03 preprocessing
 
-Sudoku Photo Scan remains Coming Soon. The Debug acquisition demo now prepares the confirmed camera or Photos image and shows actionable quality hints. It stops before grid detection. The XCTest benchmark connects the same service to the existing detector, perspective correction, segmenter, OCR, and review gate.
+Sudoku Photo Scan remains Coming Soon. The Debug acquisition demo now prepares the confirmed camera or Photos image and shows actionable quality hints. The [Pass 04 Debug flow](SUDOKU_SCANNER_GRID_DETECTION.md) uses those images and hints for grid detection and crop adjustment. The XCTest benchmark connects the same service to the existing detector, perspective correction, segmenter, OCR, and review gate.
 
 ## Coordinate conventions
 

@@ -106,67 +106,23 @@ struct SudokuPhotoAcquisitionView: View {
 @MainActor
 struct SudokuPhotoAcquisitionDemo: View {
     let onCancel: () -> Void
-    @State private var didConfirm = false
-    @State private var imageToPrepare: SudokuScanImage?
-    @State private var quality: SudokuImageQuality?
-    @State private var processingError: String?
+    @State private var confirmedImage: SudokuScanImage?
 
     var body: some View {
         NavigationStack {
-            if didConfirm {
-                AppScreenContainer(title: "Prepare photo", subtitle: "Check image quality before scanning the grid.") {
-                    if let processingError {
-                        Text(processingError).appParagraph()
-                    } else if let quality {
-                        if quality.issues.isEmpty {
-                            Text("Photo is ready for grid detection.").appParagraph()
-                        } else {
-                            ForEach(quality.issues, id: \.self) { issue in
-                                Text(issue.guidance).appParagraph()
-                            }
-                        }
-                    } else {
-                        ProgressView("Preparing photo…")
-                    }
-                    Button("Choose Another") { reset() }
-                        .buttonStyle(AppPrimaryButtonStyle())
-                    Button("Back", action: onCancel)
-                        .buttonStyle(AppSecondaryButtonStyle())
-                }
-                .task { await preparePhoto() }
+            if let confirmedImage {
+                SudokuGridAdjustmentView(
+                    input: confirmedImage,
+                    chooseAnother: { self.confirmedImage = nil },
+                    onCancel: onCancel
+                )
             } else {
                 SudokuPhotoAcquisitionView(
-                    onUsePhoto: { image in
-                        imageToPrepare = image
-                        didConfirm = true
-                    },
+                    onUsePhoto: { confirmedImage = $0 },
                     onCancel: onCancel
                 )
             }
         }
     }
-
-    private func preparePhoto() async {
-        guard let imageToPrepare else { return }
-        do {
-            let output = try await SudokuImagePreprocessing().prepare(imageToPrepare.image)
-            try Task.checkCancellation()
-            quality = output.quality
-        } catch is CancellationError {
-            return
-        } catch {
-            guard !Task.isCancelled else { return }
-            processingError = error.localizedDescription
-        }
-        self.imageToPrepare = nil
-    }
-
-    private func reset() {
-        imageToPrepare = nil
-        quality = nil
-        processingError = nil
-        didConfirm = false
-    }
-
 }
 #endif
