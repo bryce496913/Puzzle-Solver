@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AD5A00010000000000000001 /* SudokuEndToEndBenchmarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5A00000000000000000001 /* SudokuEndToEndBenchmarkTests.swift */; };
 		AD5900010000000000000001 /* SudokuPhotoReviewUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5900000000000000000001 /* SudokuPhotoReviewUITests.swift */; };
 		AD5800010000000000000003 /* SudokuDigitRecognitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5800000000000000000003 /* SudokuDigitRecognitionTests.swift */; };
 		AD5800010000000000000002 /* SudokuRecognitionReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5800000000000000000002 /* SudokuRecognitionReviewView.swift */; };
@@ -90,6 +91,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AD5A00000000000000000001 /* SudokuEndToEndBenchmarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/BenchmarkTests/SudokuEndToEndBenchmarkTests.swift; sourceTree = "<group>"; };
 		AD5900000000000000000001 /* SudokuPhotoReviewUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuPhotoReviewUITests.swift; sourceTree = "<group>"; };
 		AD5800000000000000000003 /* SudokuDigitRecognitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuScanner/RecognitionTests/SudokuDigitRecognitionTests.swift; sourceTree = "<group>"; };
 		AD5800000000000000000002 /* SudokuRecognitionReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SudokuRecognitionReviewView.swift; sourceTree = "<group>"; };
@@ -267,6 +269,7 @@
 			isa = PBXGroup;
 			children = (
 				EE82B6772B69931700B2BC49 /* Puzzle_SolverTests.swift */,
+				AD5A00000000000000000001 /* SudokuEndToEndBenchmarkTests.swift */,
 				AD5800000000000000000003 /* SudokuDigitRecognitionTests.swift */,
 				AD5700000000000000000002 /* SudokuCellSegmentationTests.swift */,
 				AD5600000000000000000003 /* SudokuGridDetectionTests.swift */,
@@ -478,6 +481,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EE82B6782B69931700B2BC49 /* Puzzle_SolverTests.swift in Sources */,
+				AD5A00010000000000000001 /* SudokuEndToEndBenchmarkTests.swift in Sources */,
 				AD5800010000000000000003 /* SudokuDigitRecognitionTests.swift in Sources */,
 				AD5700010000000000000002 /* SudokuCellSegmentationTests.swift in Sources */,
 				AD5600010000000000000003 /* SudokuGridDetectionTests.swift in Sources */,

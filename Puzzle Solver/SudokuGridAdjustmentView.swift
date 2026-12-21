@@ -244,7 +244,9 @@ struct SudokuGridAdjustmentView: View {
             } else {
                 prepared = try await SudokuImagePreprocessing().prepare(input.image)
             }
-            let source = try await service.sourcePreview(prepared)
+            let source: CGImage
+            if let preview { source = preview }
+            else { source = try await service.sourcePreview(prepared) }
             try Task.checkCancellation()
             self.prepared = prepared
             preview = source
@@ -275,9 +277,13 @@ struct SudokuGridAdjustmentView: View {
     private func crop(_ request: CropRequest) async {
         guard let prepared else { return }
         do {
-            let result = try await SudokuGridDetection().rectify(
-                prepared, corners: request.corners, clockwiseTurns: request.turns
-            )
+            let detector = SudokuGridDetection()
+            let result: CGImage
+            if let corrected {
+                result = try await detector.rotateRectifiedBoard(corrected, clockwiseTurns: request.turns - turns)
+            } else {
+                result = try await detector.rectify(prepared, corners: request.corners, clockwiseTurns: request.turns)
+            }
             try Task.checkCancellation()
             corrected = result
             segmentation = nil

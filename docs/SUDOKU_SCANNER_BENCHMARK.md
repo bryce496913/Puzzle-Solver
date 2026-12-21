@@ -47,3 +47,36 @@ In Xcode, open the result bundle and expand testHistoricalVisionBaseline. Its JS
 - The Debug test retains the original fixture, a detected-boundary overlay when available, the rectified board, and original/enhanced crop sheets. Locate a crop by its zero-based row and column in the JSON, which also records expected and recognized digits, confidence, ink density, and review state. Only bundled fixture images are persisted as test attachments. No production interface or automatic user-image persistence was added.
 
 Use the outline and crops to distinguish detector, warp, segmentation, blank-classification, and OCR failures before interpreting the aggregate.
+
+## Pass 09 end-to-end release gate
+
+**NOT READY — ADDITIONAL RECOGNITION WORK REQUIRED.** The real-photo corpus and physical-device measurements are missing. An unmeasured target has no numerical shortfall yet. Photo Scan remains Coming Soon.
+
+Run **SudokuEndToEndBenchmarkTests** in Debug with the simulator command above and use that class in the test filter. The runner loads bundled bytes through SudokuScanImage, runs the actual normalization, automatic grid detection, perspective correction, segmentation, isolation, Vision OCR and review generation, and records metrics before any edits. No mock reader, manual crop, clue correction or Sudoku solution participates. OCR uses the Debug scanner's accurate, en-US, language-correction-off Vision configuration and selective retries. The report records the runtime-selected Vision revision per successful board.
+
+Development dataset **synthetic-v1** reuses the 11 Pass 01 fixtures. **synthetic-geometry-v1** adds ten existing Pass 04 layouts with separate annotated geometry where applicable. These are regression fixtures, including variants of a shared puzzle, and are excluded from acceptance. The geometry assay projects authored cell centers into the photo and maps them back through the detected quadrilateral to the actual extracted bounds. Cell indexing is also checked independently. Without authored geometry, mapping is reported as unmeasured.
+
+The separate **acceptance-v1** manifest currently contains zero assets. It is skipped until the required categories are present. Clean acceptance requires at least 100 real printed photographs, plus the separate quotas of 20 screenshots, 20 rotated photos, 20 perspective photos, 15 low contrast, 15 uneven lighting, 10 surrounding text, and 15 invalid or incomplete cases. Give each image one category for quota accounting. Record image provenance and rights, media type, an underlying puzzle-group identifier, and an independent ground-truth verification record. Expected boards are 81 row-major values, using 0 for an empty cell. Record the four upright photo corners in top-left, top-right, bottom-right, bottom-left order for valid cases. Keep all variants of a puzzle group in one split. Freeze the manifest before running acceptance. The runner rejects shared exact development boards and the known synthetic puzzle group. Review provenance and puzzle grouping as part of corpus verification.
+
+Digit and blank denominators include all expected cells from positive images, even if detection, correction or segmentation fails. Negative images are tracked separately. Printed accuracy gives no credit for blanks. Blank accuracy credits only confirmed machine blanks; unresolved or absent predictions earn no credit. Exact boards require all entries and blank classifications to match before review. The report separates generated review boards, review burden and import eligibility. Human-reviewed accuracy is **unmeasured** and must be recorded separately without feeding edits into OCR statistics.
+
+The runner records per-stage wall duration, median and p95 total duration, request and retry counts, and the process lifetime peak RSS when available. RSS includes the runner and prior allocations and is not per-board or device memory. Device profiling must measure repeated scans and memory recovery. Reset Detection now reuses the existing source thumbnail. Quarter-turns operate on the 900×900 corrected image instead of rerunning perspective verification and warping the original image. There is no measured speedup yet and no recognition threshold changed.
+
+### Release comparison
+
+| Metric | Historical baseline | Measured starting baseline | Pass 09 result | Target and status |
+| --- | --- | --- | --- | --- |
+| Printed digit accuracy, correct / wrong / missed counts | About 70% reported historically, unreproduced | Unverified | Unverified | ≥98% real clean photos, blocked |
+| Blank accuracy and false foreground | Unverified | Unverified | Unverified | ≥99.5% real clean photos, blocked |
+| Automatic detection | Unverified | Unverified | Unverified | ≥99% real clean photos, blocked |
+| Perspective correction and geometric mapping | Unverified | Unverified | Unverified | Report separately, blocked |
+| Correct cell indexing | Unverified | Unverified | Unverified on Apple runtime | 100%, blocked |
+| Exact full boards | Unverified | Unverified | Unverified | Report independently, blocked |
+| High-confidence errors and mean review burden | Unverified | Unverified | Unverified | Report counts and mean, blocked |
+| Median and p95 latency | Unverified | Unverified | Unverified | Median <3 seconds on a documented physical iPhone, blocked |
+| Peak RSS and repeated-scan memory | Unverified | Unverified | Unverified | Profile on device, blocked |
+| Silent import | Unverified | Unverified | Import gate and explicit-confirmation tests exist, runtime unverified | 0%, blocked |
+
+Use the per-image stage and quality records to investigate detection failure, incorrect perspective, cell boundary drift, remaining grid lines, missed and wrong digits, false blanks and foreground, similar glyph confusion, low contrast, environmental quality and confidence errors. A suppressed line is diagnostic evidence, not proof of an OCR failure.
+
+No Apple Vision run was available locally for this pass. The verified Git commit and actual device model, OS and Xcode version must accompany any published benchmark results. See [device testing](SUDOKU_SCANNER_DEVICE_TESTING.md) for the capture and profiling matrix.

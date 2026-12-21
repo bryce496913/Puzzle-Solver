@@ -181,17 +181,31 @@ final class SudokuGridDetection {
             }
             try Task.checkCancellation()
             let board = try Self.warp(prepared.digits, corners: corners, side: Self.boardSide)
-            let turns = ((clockwiseTurns % 4) + 4) % 4
-            let orientations: [Int32] = [1, 6, 3, 8]
-            let rotated = board.oriented(forExifOrientation: orientations[turns])
-            let origin = rotated.extent.origin
-            let upright = rotated.transformed(by: CGAffineTransform(translationX: -origin.x, y: -origin.y))
-            let rect = CGRect(x: 0, y: 0, width: Self.boardSide, height: Self.boardSide)
-            guard let output = Self.context.createCGImage(upright, from: rect) else {
-                throw SudokuGridIssue.correctionFailed
-            }
-            return output
+            return try Self.renderBoard(board, clockwiseTurns: clockwiseTurns)
         }
+    }
+
+    func rotateRectifiedBoard(_ board: CGImage, clockwiseTurns: Int) async throws -> CGImage {
+        guard board.width == Self.boardSide, board.height == Self.boardSide else {
+            throw SudokuGridIssue.invalidCrop
+        }
+        if clockwiseTurns.isMultiple(of: 4) { return board }
+        return try await Self.run {
+            try Self.renderBoard(CIImage(cgImage: board), clockwiseTurns: clockwiseTurns)
+        }
+    }
+
+    private static func renderBoard(_ board: CIImage, clockwiseTurns: Int) throws -> CGImage {
+        let turns = ((clockwiseTurns % 4) + 4) % 4
+        let orientations: [Int32] = [1, 6, 3, 8]
+        let rotated = board.oriented(forExifOrientation: orientations[turns])
+        let origin = rotated.extent.origin
+        let upright = rotated.transformed(by: CGAffineTransform(translationX: -origin.x, y: -origin.y))
+        let rect = CGRect(x: 0, y: 0, width: boardSide, height: boardSide)
+        guard let output = context.createCGImage(upright, from: rect) else {
+            throw SudokuGridIssue.correctionFailed
+        }
+        return output
     }
 
     private static func run<T: Sendable>(_ operation: @escaping () throws -> T) async throws -> T {
