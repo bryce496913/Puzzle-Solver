@@ -138,6 +138,8 @@ jobs:
             -destination '${{ steps.simulator.outputs.destination }}' \
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath UnitTestResults.xcresult \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
             CODE_SIGNING_ALLOWED=NO \
             -only-testing:'Puzzle SolverTests' \
             test 2>&1 | tee "$RUNNER_TEMP/puzzle-unit-tests.log"
@@ -146,7 +148,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 <<'PYTHON'
+          import json
           import os
+          import subprocess
           from pathlib import Path
 
           def message(text):
@@ -164,6 +168,30 @@ jobs:
               for line in lines:
                   if line.startswith(("Sudoku OCR benchmark: ", "Sudoku end-to-end ")):
                       print(f"::notice::{message(line)}")
+
+          path = Path("UnitTestResults.xcresult")
+          if path.exists():
+              result = subprocess.run(
+                  ["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(path)],
+                  capture_output=True, text=True,
+              )
+              if result.returncode == 0:
+                  summary = json.loads(result.stdout)
+                  for test in summary.get("testFailures", [])[:20]:
+                      name = test.get("testName", "XCTest")
+                      detail = test.get("failureText", "Failed without a recorded assertion")
+                      print(f"::error::{message(f'{name}: {detail}')}")
+                  for error in summary.get("errors", [])[:12]:
+                      print(f"::error::{message(str(error))}")
+              else:
+                  print(f"::warning::{message(result.stderr.strip()[:1000])}")
+
+          unit_log = runner_temp / "puzzle-unit-tests.log"
+          if unit_log.exists():
+              lines = unit_log.read_text(errors="replace").splitlines()
+              if any("** TEST FAILED **" in line for line in lines):
+                  for line in [line.strip() for line in lines if line.strip()][-18:]:
+                      print(f"::notice::{message(line[:1000])}")
           PYTHON
 
       - name: Run V1 XCUITests

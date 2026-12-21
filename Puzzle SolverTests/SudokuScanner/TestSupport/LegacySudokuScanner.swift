@@ -329,21 +329,27 @@ final class SudokuCellOCRService: SudokuCellRecognizing {
         guard cell.inkDensity >= SudokuScanConfiguration.maximumBlankInkDensity else { return SudokuDetectedCell(row: cell.row, column: cell.column, recognizedValue: nil, confidence: nil, reviewState: .blank) }
         let variants = [cell.original, cell.enhanced, cell.enhanced.invertedForOCR()].compactMap { $0 }
         var best: (digit: Int, confidence: Float)?
-        for variant in variants { if let candidate = try await recognizeDigit(in: variant), (best?.confidence ?? -1) < candidate.confidence { best = candidate } }
+        for variant in variants { if let candidate = try recognizeDigit(in: variant), (best?.confidence ?? -1) < candidate.confidence { best = candidate } }
         guard let best, best.confidence >= SudokuScanConfiguration.mediumConfidence, cell.inkDensity >= SudokuScanConfiguration.minimumInkDensity else { return SudokuDetectedCell(row: cell.row, column: cell.column, recognizedValue: nil, confidence: best?.confidence, reviewState: .lowConfidence) }
         return SudokuDetectedCell(row: cell.row, column: cell.column, recognizedValue: best.digit, confidence: best.confidence, sourceType: .detected, reviewState: best.confidence >= SudokuScanConfiguration.highConfidence ? .highConfidence : .needsReview)
     }
-    private func recognizeDigit(in image: UIImage) async throws -> (digit: Int, confidence: Float)? {
+    private func recognizeDigit(in image: UIImage) throws -> (digit: Int, confidence: Float)? {
+        try Task.checkCancellation()
         guard let cgImage = image.cgImage else { throw SudokuImageImportError.imageCouldNotBeLoaded }
-        return try await withCheckedThrowingContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                if let error { continuation.resume(throwing: error); return }
-                let candidates = ((request.results as? [VNRecognizedTextObservation]) ?? []).flatMap { $0.topCandidates(3) }.compactMap { candidate -> (Int, Float)? in guard let digit = SudokuCellOCRService.recognizedDigit(from: candidate.string) else { return nil }; return (digit, candidate.confidence) }
-                continuation.resume(returning: candidates.max { $0.1 < $1.1 })
-            }
-            request.recognitionLevel = .accurate; request.usesLanguageCorrection = false; request.recognitionLanguages = ["en-US"]; request.customWords = (1...9).map(String.init); request.minimumTextHeight = 0.20
-            do { try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request]) } catch { continuation.resume(throwing: error) }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+        request.customWords = (1...9).map(String.init)
+        request.minimumTextHeight = 0.20
+        try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
+        try Task.checkCancellation()
+        let candidates = (request.results ?? []).flatMap { $0.topCandidates(3) }.compactMap {
+            candidate -> (digit: Int, confidence: Float)? in
+            guard let digit = Self.recognizedDigit(from: candidate.string) else { return nil }
+            return (digit, candidate.confidence)
         }
+        return candidates.max { $0.confidence < $1.confidence }
     }
     static func recognizedDigit(from text: String) -> Int? { let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines); guard trimmed.count == 1, let value = Int(trimmed), SudokuBoard.validDigits.contains(value) else { return nil }; return value }
 }
