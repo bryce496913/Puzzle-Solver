@@ -26,7 +26,7 @@ final class Puzzle_SolverTests: XCTestCase {
         CatalogExpectation(id: "megaminx", title: "Megaminx", status: .comingSoon),
         CatalogExpectation(id: "square-1", title: "Square-1", status: .comingSoon),
         CatalogExpectation(id: "sudoku", title: "Sudoku", status: .active),
-        CatalogExpectation(id: "sudoku-photo-scan", title: "Sudoku Photo Scan", status: .comingSoon),
+        CatalogExpectation(id: "sudoku-photo-scan", title: "Sudoku Photo Scan", status: .active),
         CatalogExpectation(id: "killer-sudoku", title: "Killer Sudoku", status: .active),
         CatalogExpectation(id: "nonogram", title: "Nonogram", status: .comingSoon),
         CatalogExpectation(id: "kakuro", title: "Kakuro", status: .comingSoon),
@@ -47,14 +47,14 @@ final class Puzzle_SolverTests: XCTestCase {
         XCTAssertEqual(actual, expectedV1Catalog)
     }
 
-    func testV1ReleaseContractHasExactlyEightRegisteredProductionModes() throws {
+    func testV1ReleaseContractHasExactlyNineRegisteredProductionModes() throws {
         let expectedActiveIDs: Set<String> = [
             "sliding-3x3", "sliding-4x4", "sliding-5x5",
             "cube-2x2", "cube-3x3", "sudoku",
-            "killer-sudoku", "rush-hour"
+            "sudoku-photo-scan", "killer-sudoku", "rush-hour"
         ]
         let expectedComingSoonIDs: Set<String> = [
-            "sudoku-photo-scan", "pyraminx", "skewb", "megaminx", "square-1", "nonogram", "kakuro",
+            "pyraminx", "skewb", "megaminx", "square-1", "nonogram", "kakuro",
             "slitherlink", "klotski", "peg-solitaire", "maze-solver", "chess-puzzles",
             "jigsaw-solver"
         ]
@@ -64,9 +64,9 @@ final class Puzzle_SolverTests: XCTestCase {
 
         XCTAssertEqual(Set(descriptors.map(\.id)).count, descriptors.count, "Catalog IDs must be unique.")
         XCTAssertEqual(activeIDs, expectedActiveIDs)
-        XCTAssertEqual(PuzzleAvailabilityCatalog.activeCount, 8)
+        XCTAssertEqual(PuzzleAvailabilityCatalog.activeCount, expectedActiveIDs.count)
         XCTAssertEqual(comingSoonIDs, expectedComingSoonIDs)
-        XCTAssertEqual(PuzzleAvailabilityCatalog.comingSoonCount, 13)
+        XCTAssertEqual(PuzzleAvailabilityCatalog.comingSoonCount, expectedComingSoonIDs.count)
         XCTAssertEqual(PuzzleModeRegistry.registeredProductionIDs, expectedActiveIDs)
 
         for id in expectedActiveIDs {
@@ -890,21 +890,21 @@ final class Puzzle_SolverTests: XCTestCase {
     func testLogicPuzzleReleaseAvailabilityComesFromV1Catalog() throws {
         let logicDescriptors = PuzzleAvailabilityCatalog.descriptors(in: .logic)
 
-        XCTAssertEqual(logicDescriptors.filter { $0.status == .active }.map(\.id), ["sudoku", "killer-sudoku"])
-        XCTAssertEqual(logicDescriptors.filter { $0.status == .comingSoon }.map(\.id), ["sudoku-photo-scan", "nonogram", "kakuro", "slitherlink"])
+        XCTAssertEqual(logicDescriptors.filter { $0.status == .active }.map(\.id), ["sudoku", "sudoku-photo-scan", "killer-sudoku"])
+        XCTAssertEqual(logicDescriptors.filter { $0.status == .comingSoon }.map(\.id), ["nonogram", "kakuro", "slitherlink"])
     }
 
-    func testSudokuPhotoScanIsComingSoonWithoutProductionDestination() throws {
+    func testSudokuPhotoScanAndManualSudokuHaveProductionDestinations() throws {
         let sudoku = PuzzleAvailabilityCatalog.descriptor(id: "sudoku")
         let photoScan = PuzzleAvailabilityCatalog.descriptor(id: "sudoku-photo-scan")
 
         XCTAssertEqual(sudoku.status, .active)
         XCTAssertTrue(sudoku.status.isInteractive)
-        XCTAssertEqual(photoScan.status, .comingSoon)
-        XCTAssertFalse(photoScan.status.isInteractive)
-        XCTAssertFalse(LogicPuzzleMenuView.productionDescriptors.contains(photoScan))
-        XCTAssertNil(PuzzleModeRegistry.destination(for: photoScan.id))
-        XCTAssertTrue(PuzzleAvailabilityCatalog.comingSoonDescriptors(in: .logic).contains(photoScan))
+        XCTAssertEqual(photoScan.status, .active)
+        XCTAssertTrue(photoScan.status.isInteractive)
+        XCTAssertTrue(LogicPuzzleMenuView.productionDescriptors.contains(photoScan))
+        XCTAssertEqual(PuzzleModeRegistry.destination(for: photoScan.id), .sudokuPhotoScan)
+        XCTAssertFalse(PuzzleAvailabilityCatalog.comingSoonDescriptors(in: .logic).contains(photoScan))
     }
 
     func testManualSudokuEntryRemainsEditableAndValidatable() {

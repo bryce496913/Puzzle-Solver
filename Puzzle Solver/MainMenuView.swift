@@ -222,6 +222,8 @@ struct ProductionPuzzleDestinationView: View {
             CubeInputView(descriptor: descriptor)
         case .sudoku:
             SudokuInputView()
+        case .sudokuPhotoScan:
+            SudokuPhotoScannerDestination()
         case .killerSudoku:
             KillerSudokuInputView()
         case .rushHour:

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 import UIKit
 
@@ -42,6 +41,7 @@ struct SudokuPhotoAcquisitionView: View {
                     .disabled(acquisition.isCheckingCamera)
                 Button("Choose from Photos") { acquisition.openPhotos() }
                     .buttonStyle(AppSecondaryButtonStyle())
+                #if DEBUG
                 if SudokuScannerUITestImage.isEnabled {
                     Button("Choose Bundled Test Image") {
                         acquisition.openPhotos()
@@ -54,6 +54,7 @@ struct SudokuPhotoAcquisitionView: View {
                     .buttonStyle(AppSecondaryButtonStyle())
                     .accessibilityIdentifier("scanner-test-image")
                 }
+                #endif
                 Button("Manual Entry") {
                     acquisition.cancel()
                     manualEntry = true
@@ -115,6 +116,7 @@ struct SudokuPhotoAcquisitionView: View {
     }
 }
 
+#if DEBUG
 @MainActor
 struct SudokuPhotoAcquisitionDemo: View {
     let onCancel: () -> Void
@@ -124,8 +126,10 @@ struct SudokuPhotoAcquisitionDemo: View {
     }
 }
 
+#endif
+
 @MainActor
-struct SudokuPhotoScannerTestDestination: View {
+struct SudokuPhotoScannerDestination: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -155,4 +159,3 @@ private struct SudokuPhotoScannerFlow: View {
         }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 import UIKit
 
@@ -318,6 +317,7 @@ struct SudokuRecognitionReviewView: View {
         }
     }
 }
+#if DEBUG
 /// Deterministic Debug-only entry point for XCUITest and screenshots.
 @MainActor
 struct SudokuReviewFixtureView: View {

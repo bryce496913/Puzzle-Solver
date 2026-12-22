@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a Sudoku grid for on-device puzzle entry.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Puzzle Solver</string>
 	<key>CFBundleExecutable</key>

@@ -1,4 +1,3 @@
-#if DEBUG
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -142,4 +141,3 @@ struct SudokuPhotosPicker: UIViewControllerRepresentable {
         }
     }
 }
-#endif

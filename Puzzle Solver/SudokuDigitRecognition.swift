@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreGraphics
 import CoreImage
 import Foundation
@@ -458,4 +457,3 @@ final class SudokuDigitRecognition {
         )
     }
 }
-#endif

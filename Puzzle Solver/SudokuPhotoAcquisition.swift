@@ -1,4 +1,3 @@
-#if DEBUG
 import AVFoundation
 import SwiftUI
 import UIKit
@@ -182,4 +181,3 @@ final class SudokuPhotoAcquisition: ObservableObject {
         requestID == id && !Task.isCancelled
     }
 }
-#endif
