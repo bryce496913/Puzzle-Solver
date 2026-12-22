@@ -657,7 +657,6 @@
 				DEVELOPMENT_TEAM = 7ZAXQ2686Z;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a Sudoku grid for on-device puzzle entry.";
 				INFOPLIST_FILE = "Puzzle Solver/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Puzzle Solver";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

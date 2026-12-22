@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreImage
 import Foundation
 import Vision
@@ -412,4 +411,3 @@ final class SudokuGridDetection {
         return Axis(count: strengths.count, outerCount: outerCount, strength: strength, spacing: spacing)
     }
 }
-#endif

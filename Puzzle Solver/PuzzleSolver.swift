@@ -1729,6 +1729,7 @@ enum ProductionPuzzleDestination: String, CaseIterable {
     case cube2x2 = "cube-2x2"
     case cube3x3 = "cube-3x3"
     case sudoku
+    case sudokuPhotoScan = "sudoku-photo-scan"
     case killerSudoku = "killer-sudoku"
     case rushHour = "rush-hour"
 }

@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreImage
 import Foundation
 import ImageIO
@@ -272,4 +271,3 @@ final class SudokuImagePreprocessing {
                                   issues: issues)
     }
 }
-#endif

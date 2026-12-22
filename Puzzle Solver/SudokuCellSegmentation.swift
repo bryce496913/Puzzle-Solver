@@ -1,4 +1,3 @@
-#if DEBUG
 import CoreGraphics
 import Foundation
 
@@ -393,4 +392,3 @@ final class SudokuCellSegmentation {
         return image
     }
 }
-#endif

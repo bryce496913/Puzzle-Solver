@@ -64,18 +64,14 @@ final class Puzzle_SolverUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Camera"].exists)
     }
 
-    func testPhotoScanIsOnlyAnInformationalComingSoonCard() {
+    func testPhotoScanOpensFromLogicWithoutLaunchArguments() {
         let app = launchAtMainMenu()
         tap(app.staticTexts["Logic Puzzles"].firstMatch, in: app)
-        XCTAssertFalse(app.staticTexts["Sudoku Photo Scan"].exists)
-        app.navigationBars.buttons.firstMatch.tap()
-        tap(app.staticTexts["Coming Soon"].firstMatch, in: app)
-        let scan = app.staticTexts["Sudoku Photo Scan"].firstMatch
-        for _ in 0..<6 where !scan.exists || !scan.isHittable { app.swipeUp() }
-        tap(scan, in: app)
-        XCTAssertFalse(app.buttons["Take Photo"].exists)
-        XCTAssertFalse(app.buttons["Choose from Photo Library"].exists)
-        XCTAssertFalse(app.otherElements["sudoku-photo-scan-import"].exists)
+        tap(app.buttons["sudoku-photo-scan"], in: app)
+        XCTAssertTrue(app.buttons["Take Photo"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Choose from Photos"].exists)
+        XCTAssertTrue(app.buttons["Manual Entry"].exists)
+        XCTAssertFalse(app.buttons["scanner-test-image"].exists)
     }
 
     func testManualSudokuResetAndReentryClearTheBoard() {

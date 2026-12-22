@@ -177,7 +177,7 @@ final class SudokuPhotoReviewUITests: XCTestCase {
         app.navigationBars["Sudoku"].buttons.firstMatch.tap()
         app.navigationBars["Review Puzzle"].buttons["Close"].tap()
         tap(app.buttons["Cancel"], in: app, direction: .down)
-        XCTAssertTrue(app.buttons["scanner-debug-menu"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["sudoku-photo-scan"].waitForExistence(timeout: 5))
     }
 
     func testFailedDetectionCanRescanCancelAndEnterManually() {
@@ -196,7 +196,7 @@ final class SudokuPhotoReviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sudoku-cell-1-1"].label.contains("empty"))
         app.navigationBars["Sudoku"].buttons.firstMatch.tap()
         tap(app.buttons["Cancel"], in: app, direction: .up)
-        XCTAssertTrue(app.buttons["scanner-debug-menu"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["sudoku-photo-scan"].waitForExistence(timeout: 5))
     }
 
     private func launchScannerFromLogic(noGrid: Bool = false) -> XCUIApplication {
@@ -207,7 +207,7 @@ final class SudokuPhotoReviewUITests: XCTestCase {
         let logic = app.staticTexts["Logic Puzzles"].firstMatch
         XCTAssertTrue(logic.waitForExistence(timeout: 7))
         tap(logic, in: app, direction: .down)
-        let scanner = app.buttons["scanner-debug-menu"]
+        let scanner = app.buttons["sudoku-photo-scan"]
         XCTAssertTrue(scanner.waitForExistence(timeout: 5))
         tap(scanner, in: app, direction: .down)
         XCTAssertTrue(app.navigationBars["Sudoku Photo Scan"].exists)

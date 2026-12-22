@@ -19,20 +19,8 @@ struct LogicPuzzleMenuView: View {
                     }
                     .buttonStyle(PlainButtonStyle())
                     .disabled(!descriptor.status.isInteractive)
+                    .accessibilityIdentifier(descriptor.id)
                 }
-                #if DEBUG
-                if SudokuScannerUITestImage.isEnabled {
-                    NavigationLink(destination: SudokuPhotoScannerTestDestination()) {
-                        AppPuzzleCard(descriptor: PuzzleAvailabilityDescriptor(
-                            id: "sudoku-photo-scan-test", category: .logic, title: "Sudoku Photo Scan",
-                            shortDescription: "Take a photo of a printed Sudoku puzzle, review the detected numbers and solve it.",
-                            icon: "camera.viewfinder", status: .active
-                        ))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("scanner-debug-menu")
-                }
-                #endif
             }
         }
     }
@@ -80,7 +68,6 @@ struct SudokuInputView: View {
     @State private var selectedCoordinate = LogicGridCoordinate(row: 0, column: 0)
     @State private var validation = SudokuValidator.validate(.empty)
 
-    #if DEBUG
     private var onImportedEdit: ((SudokuBoard) -> Void)?
 
     init() {}
@@ -90,15 +77,8 @@ struct SudokuInputView: View {
         _validation = State(initialValue: SudokuValidator.validate(reviewedBoard))
         onImportedEdit = onEdit
     }
-    #endif
 
-    private var isImported: Bool {
-        #if DEBUG
-        onImportedEdit != nil
-        #else
-        false
-        #endif
-    }
+    private var isImported: Bool { onImportedEdit != nil }
 
     private var conflicts: Set<LogicGridCoordinate> { SudokuValidator.conflictingCoordinates(in: board) }
 
@@ -123,11 +103,9 @@ struct SudokuInputView: View {
                     }
 
                     validationSummary
-                    #if DEBUG
                     if isImported, let advisory = SudokuImportedDraft.clueAdvisory(for: board.filledCount) {
                         Text(advisory).appParagraph().accessibilityIdentifier("imported-sudoku-clue-advisory")
                     }
-                    #endif
 
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) { secondaryActions }
@@ -196,9 +174,7 @@ struct SudokuInputView: View {
     private func updateBoard(_ next: SudokuBoard) {
         board = next
         refreshValidation()
-        #if DEBUG
         onImportedEdit?(next)
-        #endif
     }
 
     private func refreshValidation() {

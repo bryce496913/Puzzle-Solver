@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 @MainActor
@@ -345,4 +344,3 @@ struct SudokuGridAdjustmentView: View {
     }
 
 }
-#endif
