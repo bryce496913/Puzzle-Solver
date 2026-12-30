@@ -174,7 +174,7 @@ final class SudokuGridDetection {
             }
             guard corners.isValid(in: size) else { throw SudokuGridIssue.invalidCrop }
             let probe = try Self.warp(detection, corners: probeCorners, side: Self.probeSide)
-            let evidence = try Self.inspect(probe)
+            let evidence = try Self.inspect(probe, dark: prepared.quality.meanLuminance < 0.22)
             guard evidence.isPlausible else {
                 throw prepared.quality.issues.contains(.blurry) ? SudokuGridIssue.blurry : .incompleteGrid
             }
@@ -246,7 +246,7 @@ final class SudokuGridDetection {
             let evidence: Evidence
             do {
                 let probe = try warp(raster, corners: corners, side: probeSide)
-                evidence = try inspect(probe)
+                evidence = try inspect(probe, dark: prepared.quality.meanLuminance < 0.22)
             } catch let failure as SudokuGridIssue where failure == .correctionFailed {
                 warpFailed = true
                 continue
@@ -278,6 +278,19 @@ final class SudokuGridDetection {
             let issue: SudokuGridIssue? = blurry ? .blurry : (complete ? nil : .lowConfidence)
             return SudokuGridSearch(candidates: [best], issue: issue)
         }
+        if prepared.quality.meanLuminance < 0.22,
+           let corners = try alignedGrid(in: prepared.detection),
+           corners.isValid(in: geometry.detectionSize) {
+            let probe = try warp(raster, corners: corners, side: probeSide)
+            let evidence = try inspect(probe, dark: prepared.quality.meanLuminance < 0.22)
+            if evidence.isPlausible {
+                let candidate = SudokuGridCandidate(
+                    corners: corners.map(geometry.originalPoint(fromDetection:)), score: evidence.score,
+                    horizontalLines: evidence.rows.count, verticalLines: evidence.columns.count
+                )
+                return SudokuGridSearch(candidates: [candidate], issue: .lowConfidence)
+            }
+        }
         let issue: SudokuGridIssue
         if prepared.quality.issues.contains(.blurry) {
             issue = .blurry
@@ -291,6 +304,87 @@ final class SudokuGridDetection {
         }
         let usefulSuggestion = issue == .incompleteGrid || issue == .blurry ? suggestion : nil
         return SudokuGridSearch(candidates: usefulSuggestion.map { [$0] } ?? [], issue: issue)
+    }
+
+    /// Screenshot fallback: match eight regularly spaced inner separators
+    /// on each axis, then infer the outside edges. Perspective photos still
+    /// use the Vision quadrilateral path.
+    private static func alignedGrid(in image: CGImage) throws -> SudokuGridCorners? {
+        let factor = min(1, 450 / CGFloat(max(image.width, image.height)))
+        let width = Int((CGFloat(image.width) * factor).rounded())
+        let height = Int((CGFloat(image.height) * factor).rounded())
+        guard width >= 90, height >= 90 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let loaded = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height,
+                                          bitsPerComponent: 8, bytesPerRow: width,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0) else { return false }
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard loaded else { return nil }
+        func bounds(transpose: Bool) throws -> (Double, Double)? {
+            let side = transpose ? width : height
+            let cross = transpose ? height : width
+            func pixel(_ position: Int, _ along: Int) -> Int {
+                Int(pixels[transpose ? along * width + position : position * width + along])
+            }
+            var strengths = [Double](repeating: 0, count: side)
+            for position in 3..<(side - 3) {
+                var supported = 0
+                var samples = 0
+                for along in stride(from: cross / 5, to: cross - cross / 5, by: 2) {
+                    let reference = min(pixel(position - 3, along), pixel(position + 3, along))
+                    if reference - pixel(position, along) >= 4 { supported += 1 }
+                    samples += 1
+                }
+                strengths[position] = Double(supported) / Double(samples)
+            }
+            // Collapse adjacent pixels belonging to the same separator.
+            var peaks: [Int] = []
+            for position in strengths.indices where strengths[position] >= 0.43 {
+                if let last = peaks.last, position - last <= 2 {
+                    if strengths[position] > strengths[last] { peaks[peaks.count - 1] = position }
+                } else {
+                    peaks.append(position)
+                }
+            }
+            peaks = Array(peaks.sorted { strengths[$0] > strengths[$1] }.prefix(36)).sorted()
+            var best: (start: Double, end: Double, score: Double)?
+            for first in peaks {
+                try Task.checkCancellation()
+                for last in peaks where last > first {
+                    let spacing = Double(last - first) / 7
+                    let start = Double(first) - spacing
+                    let end = Double(last) + spacing
+                    guard spacing >= Double(side) * 0.045, start >= -2, end <= Double(side) + 2 else { continue }
+                    var score = 0.0
+                    var count = 0
+                    for index in 0..<8 {
+                        let expected = Double(first) + Double(index) * spacing
+                        let tolerance = max(1.5, spacing * 0.06)
+                        if let peak = peaks.filter({ abs(Double($0) - expected) <= tolerance })
+                            .max(by: { strengths[$0] < strengths[$1] }) {
+                            score += strengths[peak] - abs(Double(peak) - expected) * 0.03
+                            count += 1
+                        }
+                    }
+                    if count == 8 && score > (best?.score ?? 0) { best = (start, end, score) }
+                }
+            }
+            return best.map { (max(0, $0.start), min(Double(side), $0.end)) }
+        }
+        guard let (left, right) = try bounds(transpose: true),
+              let (top, bottom) = try bounds(transpose: false) else { return nil }
+        let ratio = (right - left) / (bottom - top)
+        guard (0.94...1.06).contains(ratio) else { return nil }
+        func point(_ x: Double, _ y: Double) -> CGPoint {
+            CGPoint(x: x * Double(image.width) / Double(width),
+                    y: y * Double(image.height) / Double(height))
+        }
+        return SudokuGridCorners(topLeft: point(left, top), topRight: point(right, top),
+                                 bottomRight: point(right, bottom), bottomLeft: point(left, bottom))
     }
 
     private static func cornerGeometryScore(_ corners: SudokuGridCorners) -> Double {
@@ -325,16 +419,20 @@ final class SudokuGridDetection {
         let outerCount: Int
         let strength: Double
         let spacing: Double
+        var interiorCount: Int { count - outerCount }
     }
 
     private struct Evidence {
         let rows: Axis
         let columns: Axis
+        let allowsMissingOuter: Bool
 
         var isPlausible: Bool {
             let enoughRows = rows.count - rows.outerCount >= 7 && rows.outerCount >= 1
             let enoughColumns = columns.count - columns.outerCount >= 7 && columns.outerCount >= 1
-            return enoughRows && enoughColumns && rows.spacing >= 0.45 && columns.spacing >= 0.45
+            let strongInterior = rows.interiorCount == 8 && columns.interiorCount == 8 &&
+                rows.spacing >= 0.70 && columns.spacing >= 0.70
+            return (allowsMissingOuter && strongInterior) || (enoughRows && enoughColumns && rows.spacing >= 0.45 && columns.spacing >= 0.45)
         }
 
         var score: Double {
@@ -345,7 +443,7 @@ final class SudokuGridDetection {
         }
     }
 
-    private static func inspect(_ board: CIImage) throws -> Evidence {
+    private static func inspect(_ board: CIImage, dark: Bool) throws -> Evidence {
         let side = probeSide
         var rgba = [UInt8](repeating: 0, count: side * side * 4)
         let grayscale = board.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
@@ -356,12 +454,12 @@ final class SudokuGridDetection {
         }
         try Task.checkCancellation()
         let pixels = stride(from: 0, to: rgba.count, by: 4).map { rgba[$0] }
-        let rows = axis(pixels, transpose: false)
-        let columns = axis(pixels, transpose: true)
-        return Evidence(rows: rows, columns: columns)
+        let rows = axis(pixels, transpose: false, contrast: dark ? 4 : 19)
+        let columns = axis(pixels, transpose: true, contrast: dark ? 4 : 19)
+        return Evidence(rows: rows, columns: columns, allowsMissingOuter: dark)
     }
 
-    private static func axis(_ pixels: [UInt8], transpose: Bool) -> Axis {
+    private static func axis(_ pixels: [UInt8], transpose: Bool, contrast: Int) -> Axis {
         let side = probeSide
         let step = side / 9
         let inner = 8
@@ -391,7 +489,7 @@ final class SudokuGridDetection {
                     if slot == 0 { background = high }
                     else if slot == 9 { background = low }
                     else { background = min(low, high) }
-                    if background - center >= 19 { supported += 1 }
+                    if background - center >= contrast { supported += 1 }
                     count += 1
                 }
                 let strength = Double(supported) / Double(count)

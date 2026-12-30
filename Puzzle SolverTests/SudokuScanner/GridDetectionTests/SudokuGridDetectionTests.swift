@@ -166,6 +166,43 @@ final class SudokuGridDetectionTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testBorderlessDarkScreenshotCanBeDetectedAndSegmented() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: 630, height: 630)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            context.setFillColor(UIColor(white: 0.14, alpha: 1).cgColor)
+            context.fill(CGRect(origin: .zero, size: size))
+            for line in 1..<9 {
+                let position = CGFloat(45 + line * 60)
+                let major = line.isMultiple(of: 3)
+                context.setFillColor(UIColor(white: major ? 0.025 : 0.07, alpha: 1).cgColor)
+                let thickness: CGFloat = major ? 4 : 2
+                context.fill(CGRect(x: position - thickness / 2, y: 45, width: thickness, height: 540))
+                context.fill(CGRect(x: 45, y: position - thickness / 2, width: 540, height: thickness))
+            }
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 38, weight: .medium),
+                .foregroundColor: UIColor(white: 0.64, alpha: 1)
+            ]
+            ("8" as NSString).draw(at: CGPoint(x: 63, y: 53), withAttributes: attributes)
+        }
+        let prepared = try await SudokuImagePreprocessing().prepare(image)
+        let detector = SudokuGridDetection()
+        let search = try await detector.search(prepared)
+        let candidate = try XCTUnwrap(search.candidates.first)
+        XCTAssertEqual(candidate.corners.topLeft.x, 45, accuracy: 8)
+        XCTAssertEqual(candidate.corners.topLeft.y, 45, accuracy: 8)
+        let rectified = try await detector.rectify(prepared, corners: candidate.corners)
+        let cells = try await SudokuCellSegmentation().segment(rectified).cells
+        XCTAssertEqual(cells.count, 81)
+        XCTAssertEqual(cells[0].content, .likelyDigit)
+        XCTAssertEqual(cells[1].content, .likelyBlank)
+    }
+
     private func prep(_ name: String) async throws -> SudokuImagePreprocessing.Output {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(
             forResource: name, withExtension: "png", subdirectory: "Fixtures/GridDetection"
