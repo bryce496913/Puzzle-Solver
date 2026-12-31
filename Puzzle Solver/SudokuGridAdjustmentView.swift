@@ -100,7 +100,10 @@ struct SudokuGridAdjustmentView: View {
                     Text(message).appParagraph().accessibilityIdentifier("scanner-grid-issue")
                 }
                 if let quality = prepared?.quality {
-                    ForEach(quality.issues, id: \.self) { issue in
+                    let issues = quality.issues.filter { issue in
+                        search?.candidates.isEmpty != false || issue != .underexposed
+                    }
+                    ForEach(issues, id: \.self) { issue in
                         Text(issue.guidance).appParagraph()
                     }
                 }

@@ -103,8 +103,10 @@ final class SudokuCellSegmentation {
             return true
         }
         guard loaded else { throw Failure.rasterUnavailable }
-        let horizontal = try findBoundaries(luma, transpose: false)
-        let vertical = try findBoundaries(luma, transpose: true)
+        let average = luma.reduce(0) { $0 + Int($1) } / luma.count
+        let dark = average < 70
+        let horizontal = try findBoundaries(luma, transpose: false, contrast: dark ? 5 : 15)
+        let vertical = try findBoundaries(luma, transpose: true, contrast: dark ? 5 : 15)
         var cells: [SudokuSegmentedCellRecord] = []
         cells.reserveCapacity(81)
         for row in 0..<9 {
@@ -120,7 +122,7 @@ final class SudokuCellSegmentation {
                                       height: bottom.inkStart - top.inkEnd)
                 guard interior.width >= 18, interior.height >= 18 else { throw Failure.unreliableBoundaries }
                 cells.append(try isolate(luma, row: row, column: column, original: original,
-                                         interior: interior, diagnostics: diagnostics))
+                                         interior: interior, lightDigits: dark, diagnostics: diagnostics))
             }
         }
         return SudokuCellSegmentationResult(
@@ -130,7 +132,7 @@ final class SudokuCellSegmentation {
         )
     }
 
-    private static func findBoundaries(_ luma: [UInt8], transpose: Bool) throws -> Axis {
+    private static func findBoundaries(_ luma: [UInt8], transpose: Bool, contrast: Int) throws -> Axis {
         let side = boardSide
         let cell = side / 9
         let reach = 33
@@ -156,7 +158,7 @@ final class SudokuCellSegmentation {
                     let low = sample(lower, along)
                     let high = sample(upper, along)
                     let reference = slot == 0 ? high : slot == 9 ? low : min(low, high)
-                    if reference - center >= 15 { count += 1 }
+                    if reference - center >= contrast { count += 1 }
                     total += 1
                 }
                 support[position - probe.lowerBound] = Double(count) / Double(total)
@@ -206,7 +208,7 @@ final class SudokuCellSegmentation {
     }
 
     private static func isolate(
-        _ board: [UInt8], row: Int, column: Int, original: CGRect, interior: CGRect, diagnostics: Bool
+        _ board: [UInt8], row: Int, column: Int, original: CGRect, interior: CGRect, lightDigits: Bool, diagnostics: Bool
     ) throws -> SudokuSegmentedCellRecord {
         let width = Int(interior.width)
         let height = Int(interior.height)
@@ -219,6 +221,7 @@ final class SudokuCellSegmentation {
             pixels.append(contentsOf: board[start..<(start + width)])
         }
 
+        if lightDigits { pixels = pixels.map { 255 - $0 } }
         let delta = foregroundDelta(pixels, width: width, height: height)
         let components = connectedComponents(delta, width: width, height: height)
         var retained: [Component] = []

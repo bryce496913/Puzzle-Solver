@@ -119,10 +119,13 @@ final class SudokuImagePreprocessing {
             await didAssessQuality()
             try Task.checkCancellation()
             let reduced = Self.resized(original, longestEdge: max(1, configuration.maximumDetectionEdge))
-            let grid = try Self.filtered(reduced, profile: configuration.detection, quality: quality)
+            // Black separators in dark screenshots can clip when the contrast
+            // profile pushes an already dark background closer to black.
+            let dark = quality.meanLuminance < 0.22
+            let grid = try (dark ? reduced : Self.filtered(reduced, profile: configuration.detection, quality: quality))
             let detection = try Self.render(grid)
             try Task.checkCancellation()
-            let digits = try Self.filtered(original, profile: configuration.digits, quality: quality)
+            let digits = try (dark ? original : Self.filtered(original, profile: configuration.digits, quality: quality))
             try Task.checkCancellation()
             return Output(
                 original: original, digits: digits, detection: detection,
